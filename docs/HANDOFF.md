@@ -34,3 +34,7 @@ python3 -m experiments.distribution | diff - results/distribution.json
 ```
 
 Различий нет. На этапе T05 прошли 17 тестов. Актуальные задачи в [плане](status.md).
+
+## T06 · 18 декабря 2026
+
+Добавлены docs/multiplicity.md, ссылка в papers/README.md и tests/test_multiplicity.py. В CPython 3.12.16 выполнены unittest и контрольный пример из README. Все 20 тестов прошли. Проверка не использует случайность. Кратности из T05 следуют из известной геометрии. Дальше см. T07 в [плане](status.md).

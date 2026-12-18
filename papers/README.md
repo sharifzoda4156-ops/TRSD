@@ -14,3 +14,7 @@
 | J. A. Rhodes (2009), [A concise proof of Kruskal’s theorem on tensor decomposition](https://arxiv.org/pdf/0901.1796), §2 и теорема 3, [DOI](https://doi.org/10.48550/arXiv.0901.1796) | Известное разложение | Установить существенную единственность | Детерминированное условие для произвольного поля |
 
 [Выводы и ограничения поиска](../docs/novelty.md)
+
+## Дополнение T06
+
+Ron Shaw, Neil Gordon, Hans Havlicek. [Aspects of the Segre variety S₁,₁,₁(2)](https://doi.org/10.1007/s10623-011-9508-y), Designs, Codes and Cryptography 62, 225–239 (2012). [§4.1](https://www.geometrie.tuwien.ac.at/havlicek/pub/aspects.pdf#page=8) описывает орбиты и секущие. [Пересчёт в кратности T05](../docs/multiplicity.md).
