@@ -1,0 +1,26 @@
+{
+  "python": "3.12.16",
+  "implementation": "CPython",
+  "system": "Linux",
+  "machine": "x86_64",
+  "sage": "not installed on PATH",
+  "singular": "not installed on PATH",
+  "clock": "perf_counter",
+  "memory": "tracemalloc sampling peak",
+  "rng": "random.Random, version 2 string seeds",
+  "seeds": [
+    20261218,
+    20261219,
+    20261220,
+    20261221
+  ],
+  "code_sha256": {
+    "src/trsd.py": "4451f7b9f21b9e4dcceed2dde401ac202548e0cca2ec3fcead41f645230b8983",
+    "experiments/repro.py": "75dfb5e1cb3f78b4079429b0e0f5abf5fcdd8164af0d6e5e2328b5f027b0facf"
+  },
+  "data_sha256": {
+    "runs.csv": "b6e5c32e69f3d9e89bdfa3a4e69680623ef6b5b93827b857c02900e4ab2a2164",
+    "classes.csv": "164607b17c468f60d1159e758b1c2d76b54f4931f4bbf94f4722fc0011171608",
+    "summary.csv": "c277135e1c513e6dcbcef6318eba5ecaa63f0c0e52077b9d73b65d63f5fd79a8"
+  }
+}
