@@ -1,0 +1,24 @@
+name: TRSD field checks
+on:
+  push:
+    branches: [main]
+    paths:
+      - experiments/check_fields.py
+      - results/example.json
+      - .github/workflows/fields.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fields:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m experiments.check_fields
+      - name: Independent SageMath check
+        run: |
+          docker run --rm --network none -v "$PWD:/project:ro" -w /project \
+            --entrypoint sage sagemath/sagemath:10.6 -python -m experiments.check_fields --sage
