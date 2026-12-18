@@ -1,0 +1,30 @@
+{
+  "field": 2,
+  "dimension": 2,
+  "terms": 2,
+  "ordered_pairs": 729,
+  "distinct_tensors": 190,
+  "total_variation": "698/2565",
+  "classes": [
+    {
+      "rank": 0,
+      "pairs_per_tensor": 27,
+      "tensors": 1
+    },
+    {
+      "rank": 1,
+      "pairs_per_tensor": 6,
+      "tensors": 27
+    },
+    {
+      "rank": 2,
+      "pairs_per_tensor": 2,
+      "tensors": 108
+    },
+    {
+      "rank": 2,
+      "pairs_per_tensor": 6,
+      "tensors": 54
+    }
+  ]
+}
