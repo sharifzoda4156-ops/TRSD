@@ -38,3 +38,7 @@ python3 -m experiments.distribution | diff - results/distribution.json
 ## T06 · 18 декабря 2026
 
 Добавлены docs/multiplicity.md, ссылка в papers/README.md и tests/test_multiplicity.py. В CPython 3.12.16 выполнены unittest и контрольный пример из README. Все 20 тестов прошли. Проверка не использует случайность. Кратности из T05 следуют из известной геометрии. Дальше см. T07 в [плане](status.md).
+
+## T07 · Этап 3 имеет приоритет
+
+18 декабря 2026 года. См. [протокол, команды, результаты и ограничения](stage3.md). Добавлены experiments/baseline.py, experiments/control_fields.py, соответствующие JSON в results и tests/test_baseline.py. Проверены 24 теста и контрольный пример. Получены частоты фиксированных ответов. Полный практический криптоанализ остаётся открытым.

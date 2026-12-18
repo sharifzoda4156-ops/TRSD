@@ -1,0 +1,92 @@
+[
+  {
+    "n": 2,
+    "q": 2,
+    "R": 2,
+    "seed": 2026121802,
+    "trials": 4096,
+    "zero_tensor": 151,
+    "accepted_by_m": {
+      "8": {
+        "empty": 168,
+        "fixed": 54
+      },
+      "16": {
+        "empty": 151,
+        "fixed": 37
+      }
+    }
+  },
+  {
+    "n": 4,
+    "q": 2,
+    "R": 5,
+    "seed": 2026121804,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "8": {
+        "empty": 20,
+        "fixed": 17
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 5,
+    "q": 2,
+    "R": 6,
+    "seed": 2026121805,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "8": {
+        "empty": 18,
+        "fixed": 22
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 6,
+    "q": 2,
+    "R": 7,
+    "seed": 2026121806,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "8": {
+        "empty": 10,
+        "fixed": 17
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 7,
+    "q": 2,
+    "R": 8,
+    "seed": 2026121807,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "8": {
+        "empty": 14,
+        "fixed": 13
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  }
+]

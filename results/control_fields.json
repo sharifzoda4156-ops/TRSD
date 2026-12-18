@@ -1,0 +1,106 @@
+[
+  {
+    "n": 4,
+    "q": 16,
+    "R": 5,
+    "seed": 2026125816,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "2": {
+        "empty": 19,
+        "fixed": 18
+      },
+      "4": {
+        "empty": 1,
+        "fixed": 1
+      },
+      "8": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 4,
+    "q": 251,
+    "R": 5,
+    "seed": 2026126051,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "1": {
+        "empty": 17,
+        "fixed": 15
+      },
+      "2": {
+        "empty": 1,
+        "fixed": 0
+      },
+      "8": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 5,
+    "q": 16,
+    "R": 6,
+    "seed": 2026126816,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "2": {
+        "empty": 16,
+        "fixed": 21
+      },
+      "4": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "8": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  },
+  {
+    "n": 5,
+    "q": 251,
+    "R": 6,
+    "seed": 2026127051,
+    "trials": 4096,
+    "zero_tensor": 0,
+    "accepted_by_m": {
+      "1": {
+        "empty": 22,
+        "fixed": 21
+      },
+      "2": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "8": {
+        "empty": 0,
+        "fixed": 0
+      },
+      "16": {
+        "empty": 0,
+        "fixed": 0
+      }
+    }
+  }
+]
