@@ -1,0 +1,12 @@
+test_field_operations (__main__.InputAudit.test_field_operations) ... ok
+test_forward_samples (__main__.InputAudit.test_forward_samples) ... ok
+test_uniform_indexing (__main__.InputAudit.test_uniform_indexing) ... ok
+test_zero_rejection (__main__.InputAudit.test_zero_rejection) ... ok
+test_inverse_count (__main__.Reference.test_inverse_count) ... ok
+test_polynomial (__main__.Reference.test_polynomial) ... ok
+test_support (__main__.Reference.test_support) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.111s
+
+OK
