@@ -82,3 +82,8 @@ python3 -m experiments.t15_meet_in_the_middle
 - **Воспроизведение:** на CPython 3.12.16 выполнены обе команды из README: **150 тестов, 0 failed, 6 skipped** (4 требуют `T08_SOURCE`, 1 `MSOLVE`, 1 `SINGULAR`), `experiments.example` вернул `OK`. Отдельно с `MSOLVE` (`msolve 0.10.1`) и `SINGULAR` (`Singular 4.4.1`) пройдены **33 из 33** тестов T16–T19. Для полного прогона CAS-части T17 требуются `passagemath-msolve` и `passagemath-singular`.
 - **Математика `src/trsd.py` и T13 не менялась.** Старые фикстуры сохранены.
 - **Следующий шаг:** **T20** — спецификация модели v0.2 (чисто-кубический коридор $n \ge 8, m \le D_3$, официальная поддержка $\mathbb{F}_{16}$ отдельным модулем, XOF-генерация $A$ из 32-байтного seed), затем **T21** — замкнутый анализ блочно-трилинейного ряда Гильберта (`M3`/`M4` при $m \le D_3, R > n$). Проектирование цифровой подписи по-прежнему отложено.
+
+## T20 · 20 декабря 2026 · Спецификация и реализация TRSD v0.2
+
+- Добавлены [docs/model_v02.md](model_v02.md), `src/trsd_v02.py`, `experiments/example_v02.py`, `tests/test_trsd_v02.py` (10 тестов), открытые фикстуры `results/example_v02_gf16.json`, `results/example_v02_gf251.json` и замеры `results/t20_v02_benchmarks.txt`.
+- Поддержаны $\mathbb{F}_p$ и $\mathbb{F}_{16} = \mathbb{F}_2[x]/(x^4+x+1)$, потоковая генерация $A$ через `SHAKE-256`, валидатор чисто-кубического коридора `check_corridor_v02` ($n \ge 8, m \le D_3$) и формат открытых фикстур `TRS2`. Все 4 открытые фикстуры (включая $n=8, R=16, m=360$) независимо проверены в SageMath 10.8.17. Модель v0.1 (`src/trsd.py`, `src/fixture.py`) не изменялась.
