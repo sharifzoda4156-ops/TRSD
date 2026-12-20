@@ -72,3 +72,13 @@ python3 -m experiments.t15_meet_in_the_middle
 ```
 
 Размер списка половин — размерностная оценка, точно проверенная только при n=2. Память принята равной времени. Техника представлений не оценена. Математика T13 и TRSD не менялась. Пункт 3 причин HOLD (прямая кубическая система F4/XL) измерен отдельно в T16.
+
+## T17–T19 · 20 декабря 2026 · Выход из `HOLD` → `REVISE` (v0.2)
+
+- **Что выполнено:**
+  - [T17](T17.md) (`experiments/t17_structural_algebraic_analysis.py`, `tests/test_t17_structural_algebraic_analysis.py`, `results/t17_structural_algebraic_analysis.{txt,json}`): доказана теорема гауссовой слоистой редукции $D_3=(n-1)^2 n$, получены точные замеры `Singular 4.4.1` (положительная размерность $I^h$ на бесконечности), выполнена абляция `M4_TRSD` vs `M3_blkTri` vs `M2_genTri` на `msolve 0.10.1`, показан скачок сложности при переходе $R \le n \to R > n$ и выделено чисто-кубическое окно $m \le D_3$ (открывается с $n=8, R=16$).
+  - [T18](T18.md) (`experiments/t18_representations_and_generator.py`, `tests/test_t18_representations_and_generator.py`, `results/t18_representations_and_generator.txt`): доказано сокращение ведущего показателя $S_1^e$ в BJMM-2, оценены Schroeppel–Shamir, vOW, квантовые Гровер и Ambainis, выполнен аудит генератора v0.1 в коридоре (`random.Random(2026)`, 200 испытаний на точку).
+  - [T19](T19_decision.md) (`experiments/t19_corridor_synthesis.py`, `tests/test_t19_corridor_synthesis.py`, `results/t19_corridor_synthesis.txt`): сводная таблица по всем семействам алгоритмов и размерам данных; статус `HOLD` снят, принято решение **`REVISE` → переход к спецификации модели v0.2**.
+- **Воспроизведение:** на CPython 3.12.16 выполнены обе команды из README: **150 тестов, 0 failed, 6 skipped** (4 требуют `T08_SOURCE`, 1 `MSOLVE`, 1 `SINGULAR`), `experiments.example` вернул `OK`. Отдельно с `MSOLVE` (`msolve 0.10.1`) и `SINGULAR` (`Singular 4.4.1`) пройдены **33 из 33** тестов T16–T19. Для полного прогона CAS-части T17 требуются `passagemath-msolve` и `passagemath-singular`.
+- **Математика `src/trsd.py` и T13 не менялась.** Старые фикстуры сохранены.
+- **Следующий шаг:** **T20** — спецификация модели v0.2 (чисто-кубический коридор $n \ge 8, m \le D_3$, официальная поддержка $\mathbb{F}_{16}$ отдельным модулем, XOF-генерация $A$ из 32-байтного seed), затем **T21** — замкнутый анализ блочно-трилинейного ряда Гильберта (`M3`/`M4` при $m \le D_3, R > n$). Проектирование цифровой подписи по-прежнему отложено.
