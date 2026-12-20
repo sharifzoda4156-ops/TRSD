@@ -1,5 +1,5 @@
 """
-T13: Калькулятор гибридной атаки (Koszul flattening + Support Minors, Bardet et al. 2020)
+T13: Калькулятор стоимости гибридного метода решения (Koszul flattening + Support Minors, Bardet et al. 2020)
 и анализ допустимого окна числа измерений m в рабочем коридоре TRSD (n >= 7, 2n <= R < n^2/3).
 
 Требования: Python >= 3.8 (стандартная библиотека, без внешних зависимостей).
@@ -219,7 +219,7 @@ def hybrid_support_minors_for_fixed_k(
     return best
 
 
-def best_hybrid_koszul_attack(
+def best_hybrid_koszul_estimate(
     n: int, R: int, m: int, q: int, omega: float = 2.807, max_extra_k: int = 2
 ) -> SMResult:
     """
@@ -264,7 +264,7 @@ def print_parameter_window(q: int, sec_bits: int = 128) -> None:
 
 def run_tables() -> None:
     print("T13: Гибридная оценка Koszul + Support Minors (Bardet et al., 2020)")
-    print("ВНИМАНИЕ: оценивается только класс атак Koszul-MinRank и перебор ker(A);")
+    print("ВНИМАНИЕ: оценивается только класс методов Koszul-MinRank и перебор ker(A);")
     print("прямой кубический F4/XL (неизвестный d_reg) требует отдельных замеров.")
 
     for q in (16, 251):
@@ -287,7 +287,7 @@ def run_tables() -> None:
         for n, R, m in cases:
             spec = koszul_spec(n)
             K = n**3 - m
-            res = best_hybrid_koszul_attack(n, R, m, q)
+            res = best_hybrid_koszul_estimate(n, R, m, q)
             r_res = (R - res.k_terms) * spec.step
             sub_bits = res.guess_a_bits + res.sm_bits
             mode = f"{res.method}(a={res.a_ker_vars}, b={res.b_deg}, n'={res.n_prime})"
