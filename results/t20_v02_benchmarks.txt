@@ -1,0 +1,16 @@
+T20: TRSD v0.2 Pure-Cubic Corridor Benchmarks (stdlib SHAKE-256 XOF + TRS2)
+================================================================================================
+  q  n  R   m valid | instB witB TRS2B   A_KB | expand_ms  meas_ms verify_ms
+----------------------------------------------------------------------------
+ 16  8 16 360 True  |   212  192   418   90.0 |      0.99    26.87     28.24
+251  8 16 360 True  |   392  384   790  180.0 |      1.93    42.47     44.39
+ 16  9 18 459 True  |   262  243   519  163.4 |      1.58    49.65     51.66
+251  9 18 459 True  |   491  486   991  326.8 |      3.00    74.77     78.30
+ 16 10 20 570 True  |   317  300   631  278.3 |      2.39    84.82     88.30
+251 10 20 570 True  |   602  600  1216  556.6 |      4.60   128.57    135.33
+
+Independent SageMath 10.8.17 cross-verification of open v0.2 fixtures:
+  OK: results/example_v02_gf16.json [small_cross_check] q=16 n=2 R=2 m=3 (all 3 measurements match)
+  OK: results/example_v02_gf16.json [corridor_n8] q=16 n=8 R=16 m=360 (all 360 measurements match)
+  OK: results/example_v02_gf251.json [small_cross_check] q=251 n=2 R=2 m=3 (all 3 measurements match)
+  OK: results/example_v02_gf251.json [corridor_n8] q=251 n=8 R=16 m=360 (all 360 measurements match)
