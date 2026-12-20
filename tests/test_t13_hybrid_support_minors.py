@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from experiments.t13_hybrid_support_minors import (
-    best_hybrid_koszul_attack,
+    best_hybrid_koszul_estimate,
     guess_rank1_terms_bits,
     koszul_spec,
     rank1_space_size,
@@ -53,10 +53,10 @@ class TestT13HybridSupportMinors(unittest.TestCase):
         self.assertEqual(C_b, math.comb(24, 15) * 9)
 
     def test_corridor_exceeds_128_bits_for_koszul_hybrid(self):
-        # В рабочем коридоре n=7, R=14, m=273 гибридная атака Koszul+SM превышает 128 бит
+        # В рабочем коридоре n=7, R=14, m=273 гибридная оценка Koszul+SM превышает 128 бит
         # как над GF(16), так и над GF(251) (только по стоимости угадывания k=2 слагаемых).
         for q in (16, 251):
-            res = best_hybrid_koszul_attack(7, 14, 273, q)
+            res = best_hybrid_koszul_estimate(7, 14, 273, q)
             self.assertGreaterEqual(res.k_terms, 2)
             self.assertGreater(res.guess_k_bits, 140.0)
             self.assertGreater(res.total_bits, 200.0)

@@ -2,7 +2,7 @@
 # Command 1: python3 experiments/t13_hybrid_support_minors.py (exit=0)
 
 T13: Гибридная оценка Koszul + Support Minors (Bardet et al., 2020)
-ВНИМАНИЕ: оценивается только класс атак Koszul-MinRank и перебор ker(A);
+ВНИМАНИЕ: оценивается только класс методов Koszul-MinRank и перебор ker(A);
 прямой кубический F4/XL (неизвестный d_reg) требует отдельных замеров.
 
 ==================== Поле GF(16) ====================
