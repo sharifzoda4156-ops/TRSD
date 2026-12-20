@@ -87,3 +87,8 @@ python3 -m experiments.t15_meet_in_the_middle
 
 - Добавлены [docs/model_v02.md](model_v02.md), `src/trsd_v02.py`, `experiments/example_v02.py`, `tests/test_trsd_v02.py` (10 тестов), открытые фикстуры `results/example_v02_gf16.json`, `results/example_v02_gf251.json` и замеры `results/t20_v02_benchmarks.txt`.
 - Поддержаны $\mathbb{F}_p$ и $\mathbb{F}_{16} = \mathbb{F}_2[x]/(x^4+x+1)$, потоковая генерация $A$ через `SHAKE-256`, валидатор чисто-кубического коридора `check_corridor_v02` ($n \ge 8, m \le D_3$) и формат открытых фикстур `TRS2`. Все 4 открытые фикстуры (включая $n=8, R=16, m=360$) независимо проверены в SageMath 10.8.17. Модель v0.1 (`src/trsd.py`, `src/fixture.py`) не изменялась.
+
+## T21 · 20 декабря 2026 · Блочно-трилинейный анализ Маколея ($m \le D_3$) и гибридный F4
+
+- Добавлены [docs/T21.md](T21.md), `experiments/t21_block_trilinear_hilbert.py`, `tests/test_t21_block_trilinear_hilbert.py` (6 проверок), `results/t21_block_trilinear_hilbert.{txt,json}`.
+- Подтверждено: в чисто-кубическом режиме $m < D_3$ и $R \ge 3$ разрыв `M3 -> M4` исчезает (0 сизигий в степенях 4 и 5), а граничные перекрёстные сизигии степени 5 ($2\binom{n-1}{2}^2 n$) существуют только при $R=2, m=D_3$. Точное ДП показало, что блочная линеаризация степени 3 в коридоре v0.2 стоит $\ge 2^{764}$ ($\mathbb{F}_{16}$) / $\ge 2^{1522}$ ($\mathbb{F}_{251}$). Рекомендация для v0.2: выбирать $m$ строго меньше $D_3$.

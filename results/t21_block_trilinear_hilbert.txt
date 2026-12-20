@@ -1,0 +1,90 @@
+T21: Block-Trilinear Macaulay Analysis (m <= D_3) and Hybrid F4 in TRSD v0.2
+==============================================================================================
+
+1. Exact degree-4 Macaulay ranks ((2,1,1) and (1,1,2)) strictly at m <= D_3 (q=101, seed=2026)
+point         D3 | model     | rows211 cols211 syz211 | rows112 cols112 syz112
+------------------------------------------------------------------------------
+(3,2,10)      12 | M4_TRSD   |      40      84      0 |      60     120      0
+(3,2,10)      12 | M3_blkTri |      40      84      0 |      60     120      0
+(3,2,10)      12 | M2_genTri |      40     240      0 |      60     336      0
+(3,2,12)      12 | M4_TRSD   |      48      84      0 |      72     120      0
+(3,2,12)      12 | M3_blkTri |      48      84      0 |      72     120      0
+(3,2,12)      12 | M2_genTri |      48     240      0 |      72     336      0
+(3,3,12)      12 | M4_TRSD   |      72     198      0 |     108     288      0
+(3,3,12)      12 | M3_blkTri |      72     198      0 |     108     288      0
+(3,3,12)      12 | M2_genTri |      72    1134      0 |     108    1620      0
+(3,4,12)      12 | M4_TRSD   |      96     360      0 |     144     528      0
+(3,4,12)      12 | M3_blkTri |      96     360      0 |     144     528      0
+(3,4,12)      12 | M2_genTri |      96    3456      0 |     144    4992      0
+(4,2,20)      36 | M4_TRSD   |     120     360      0 |     160     468      0
+(4,2,20)      36 | M3_blkTri |     120     360      0 |     160     468      0
+(4,2,20)      36 | M2_genTri |     120    1008      0 |     160    1296      0
+(4,2,28)      36 | M4_TRSD   |     168     360      0 |     224     468      0
+(4,2,28)      36 | M3_blkTri |     168     360      0 |     224     468      0
+(4,2,28)      36 | M2_genTri |     168    1008      0 |     224    1296      0
+(4,2,36)      36 | M4_TRSD   |     216     360      0 |     288     468      0
+(4,2,36)      36 | M3_blkTri |     216     360      0 |     288     468      0
+(4,2,36)      36 | M2_genTri |     216    1008      0 |     288    1296      0
+
+2. Exact degree-5 (2,2,1) Macaulay ranks: boundary syzygy theorem at R=2, m=D_3 (q=101, seed=2026)
+point         D3 | model     |  rows  cols  rank  syz formula
+-------------------------------------------------------------
+(3,2,10)      12 | M4_TRSD   |   160   294   160    0       0
+(3,2,10)      12 | M3_blkTri |   160   294   160    0       0
+(3,2,12)      12 | M4_TRSD   |   192   294   186    6       6
+(3,2,12)      12 | M3_blkTri |   192   294   192    0       0
+(3,3,12)      12 | M4_TRSD   |   432  1089   432    0       0
+(3,3,12)      12 | M3_blkTri |   432  1089   432    0       0
+(4,2,20)      36 | M4_TRSD   |   720  1800   720    0       0
+(4,2,20)      36 | M3_blkTri |   720  1800   720    0       0
+(4,2,28)      36 | M4_TRSD   |  1008  1800  1008    0       0
+(4,2,28)      36 | M3_blkTri |  1008  1800  1008    0       0
+(4,2,36)      36 | M4_TRSD   |  1296  1800  1224   72      72
+(4,2,36)      36 | M3_blkTri |  1296  1800  1296    0       0
+
+3. Exact DP lower bound on scalar guesses for degree-3 block linearization
+ n  R   m   N | min_fix rem_mons | GF(16) bits GF(251) bits
+-----------------------------------------------------------
+ 4  2  28  20 |       7       28 |        28.0         55.8
+ 4  2  36  20 |       6       32 |        24.0         47.8
+ 8 16 360 352 |     195      360 |       780.0       1554.5
+ 8 16 392 352 |     191      392 |       764.0       1522.6
+ 9 18 459 450 |     255      459 |      1020.0       2032.7
+ 9 18 576 450 |     242      576 |       968.0       1929.1
+10 20 570 560 |     323      570 |      1292.0       2574.8
+10 20 810 560 |     299      810 |      1196.0       2383.5
+
+4. F4/XL cost sensitivity vs hypothetical solving degree d in v0.2 corridor (omega=2.807)
+   (n=8, R=16, m=360, N=352):
+      d= 5: log2(C)= 35.5 | dense= 99.5 bits | sparse_Wied= 85.5 bits
+      d= 6: log2(C)= 41.4 | dense=116.1 bits | sparse_Wied= 97.3 bits
+      d= 7: log2(C)= 47.0 | dense=132.0 bits | sparse_Wied=108.6 bits
+      d= 8: log2(C)= 52.5 | dense=147.4 bits | sparse_Wied=119.6 bits
+      d= 9: log2(C)= 57.9 | dense=162.4 bits | sparse_Wied=130.3 bits
+      d=10: log2(C)= 63.0 | dense=176.9 bits | sparse_Wied=140.6 bits
+   (n=9, R=18, m=459, N=450):
+      d= 5: log2(C)= 37.2 | dense=104.4 bits | sparse_Wied= 89.7 bits
+      d= 6: log2(C)= 43.5 | dense=122.0 bits | sparse_Wied=102.2 bits
+      d= 7: log2(C)= 49.5 | dense=138.9 bits | sparse_Wied=114.2 bits
+      d= 8: log2(C)= 55.3 | dense=155.3 bits | sparse_Wied=125.9 bits
+      d= 9: log2(C)= 61.0 | dense=171.2 bits | sparse_Wied=137.3 bits
+      d=10: log2(C)= 66.5 | dense=186.7 bits | sparse_Wied=148.3 bits
+   (n=10, R=20, m=570, N=560):
+      d= 5: log2(C)= 38.8 | dense=108.8 bits | sparse_Wied= 93.4 bits
+      d= 6: log2(C)= 45.3 | dense=127.3 bits | sparse_Wied=106.5 bits
+      d= 7: log2(C)= 51.7 | dense=145.1 bits | sparse_Wied=119.2 bits
+      d= 8: log2(C)= 57.8 | dense=162.3 bits | sparse_Wied=131.5 bits
+      d= 9: log2(C)= 63.8 | dense=179.1 bits | sparse_Wied=143.5 bits
+      d=10: log2(C)= 69.6 | dense=195.5 bits | sparse_Wied=155.2 bits
+
+5. Pure-cubic hybrid msolve ablation strictly at m <= D_3 (q=32003, seed=2026)
+   (4,2,20) N=20 fix=10->N'=10 | M4_TRSD=   3( 1.2s) | M3_blkTri=   3( 1.2s) | M2_genTri=   5( 2.1s)
+   (4,2,28) N=20 fix=8 ->N'=12 | M4_TRSD=   3( 0.4s) | M3_blkTri=   3( 0.2s) | M2_genTri=   5( 1.1s)
+   (4,2,28) N=20 fix=5 ->N'=15 | M4_TRSD=   5( 2.0s) | M3_blkTri=   5( 2.3s) | M2_genTri=>= 6(15.0s)
+   (4,2,36) N=20 fix=6 ->N'=14 | M4_TRSD=   3( 0.0s) | M3_blkTri=   3( 0.1s) | M2_genTri=   5( 4.8s)
+   (4,2,36) N=20 fix=5 ->N'=15 | M4_TRSD=   4( 0.3s) | M3_blkTri=   4( 0.3s) | M2_genTri=>= 6(15.0s)
+   (4,2,36) N=20 fix=4 ->N'=16 | M4_TRSD=   4( 1.0s) | M3_blkTri=   4( 1.9s) | M2_genTri=>= 5(15.0s)
+   (4,2,36) N=20 fix=3 ->N'=17 | M4_TRSD=>= 5(15.0s) | M3_blkTri=>= 5(15.0s) | M2_genTri=>= 5(15.0s)
+   (4,3,36) N=30 fix=18->N'=12 | M4_TRSD=   3( 0.0s) | M3_blkTri=   3( 0.0s) | M2_genTri=   5( 0.4s)
+   (3,4,12) N=28 fix=20->N'=8  | M4_TRSD=   2( 0.0s) | M3_blkTri=   2( 0.0s) | M2_genTri=   4( 0.0s)
+   (4,5,36) N=50 fix=38->N'=12 | M4_TRSD=   3( 0.0s) | M3_blkTri=   3( 0.0s) | M2_genTri=   4( 0.2s)
