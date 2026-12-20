@@ -62,3 +62,13 @@ CPython 3.12.16, 34 успешные проверки с T08_SOURCE и конт�
 ## T16 · 20 декабря 2026
 
 Добавлены docs/T16.md, experiments/t16_cubic_dreg.py, tests/test_t16_cubic_dreg.py, results/t16_cubic_dreg.{json,txt}. Для замера нужен msolve (`pip install passagemath-msolve`, бинарник в sage_wheels/bin); базовые тесты обходятся без него, тест запуска пропускается. Команды проверки те же. Задача T15 (meet-in-the-middle) ведётся в другой ветке. Следующий шаг указан в [T16](T16.md).
+
+## T15 · 20 декабря 2026
+
+[Оценка сложности встречи посередине и неприменимость k-tree](T15.md). Добавлены experiments/t15_meet_in_the_middle.py, tests/test_t15_meet_in_the_middle.py и results/t15_meet_in_the_middle.txt. На CPython 3.13.18 выполнены обе команды из README: 117 тестов, 0 failed, 4 skipped без T08_SOURCE, контрольный пример OK. Отдельно
+
+```sh
+python3 -m experiments.t15_meet_in_the_middle
+```
+
+Размер списка половин — размерностная оценка, точно проверенная только при n=2. Память принята равной времени. Техника представлений не оценена. Математика T13 и TRSD не менялась. Пункт 3 причин HOLD (прямая кубическая система F4/XL) измерен отдельно в T16.
