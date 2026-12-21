@@ -157,6 +157,11 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
   - Модели `src/trsd.py`, `src/fixture.py`, `results/example.json`, `src/trsd_v02.py` не изменялись.
 - **Открытые проблемы после T01–T28:** независимый внешний криптоанализ лестницы `results/t26_challenges/`, аналитическая формула ряда Гильберта `M3_blkTri` при $R \ge 3, d \ge R+3$, строгая QROM-редукция `TZK1` ($\ge 128$ бит под Гровером), полный C/AVX2-порт GGM-дерева и constant-time/masked защита.
 
+## T29 · 21 декабря 2026 · Протокол `TZK2` (One-Tree BAVC, строгий QROM ≥ 128 бит)
+
+- Добавлены [docs/T29.md](T29.md), `src/trsd_zk_v2.py`, `experiments/t29_tzk2_one_tree_bavc.py`, `tests/test_t29_tzk2_one_tree_bavc.py` (5 проверок), `results/t29_tzk2_one_tree_bavc.txt`.
+- На коридоре `(16, 8, 16, 360)` (`pk = 212 Б`) получены размеры `tzk2-fast` **4 841 Б**, `tzk2-small` **4 361 Б**, `tzk2-compact` **3 849 Б** при строгих ROM = `130.42` бит и QROM = `128.42` бит; `verify_trsd_v02_gf16_any` сохраняет полную обратную совместимость со всеми 9 вызовами T26 (`TZK1`). Следующий шаг — **T30** (`AES-CTR` + полный constant-time C99-движок).
+
 
 
 
