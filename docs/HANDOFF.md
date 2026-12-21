@@ -176,6 +176,21 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
   - `tzk2-compact` (`3 849 Б`): `python-stdlib` `255 791.9 мс` (перекрёстно проверено в C99), `c99-portable` (CT) `3 767.86 / 3 738.05 мс`, `c99-aesni-pclmul` **`184.42 / 166.17 мс`**, 3-сторонняя бит-в-бит идентичность `True`.
 - **Честные ограничения:** средняя стойкость TRSD v0.2 не доказана, внешний криптоанализ вызовов `results/t26_challenges/` ещё не проводился; статический (9/9 PASS) и базовый временной аудит не заменяют формального `dudect`/маскирования; проект не предназначен для продакшена. Модели `src/trsd.py`, `src/fixture.py`, `results/example.json`, `src/trsd_v02.py` и `TZK1` (`src/trsd_zk_proto.py`) не изменялись.
 
+## Этап 8 (T32–T38) и релиз `v0.2.0` · 21 декабря 2026 · Контракт подписи, 4-сторонняя совместимость и англоязычный препринт IACR ePrint
+
+- **Что выполнено:**
+  - [T32](T32.md) и `src/trsd_signature.py`: спецификация и Python-реализация интерфейса `TRSD-SIG-v1` (`KeyGen`, `Sign` с обязательной самопроверкой, `Verify` с доменной привязкой $B(p,\mathrm{pk},M)$ и строгим отклонением `TZK1`).
+  - [T33](T33.md): формализация эксперимента EUF-CMA в QROM, доказанная лемма об инъективности $B(p,\mathrm{pk},M)$, условная теорема $\varepsilon_0 \le \min\{1, \delta_S + \delta_E + L\rho(T,Q_H)\}$ и явная таблица 4 открытых обязательств доказательства (оценка soundness `128.42` бит не заменяет доказательства EUF-CMA).
+  - [T34](T34.md)–T36 (`results/t34_vectors.json`, `.github/workflows/tests.yml`, `rust/src/lib.rs`, `rust/tests/t34.rs`): канонические KAT-векторы и 4-сторонняя побайтовая совместимость (`python-stdlib`, `c99-portable`, `c99-aesni-pclmul`, независимый Rust-верификатор).
+  - [T37](T37.md) (`results/t37_verify.json`): кросс-архитектурные замеры `Verify` на переносимом `c99-portable` на реальных раннерах GitHub Actions (AMD EPYC 9V74, Intel Core i7-8700B, ARM64 `0x41/0xd49`, 63/63 замеров приняты).
+  - **T38** ([`docs/eprint/trsd_v02_eprint.tex`](eprint/trsd_v02_eprint.tex), [`docs/eprint/references.bib`](eprint/references.bib), [`docs/eprint/README.md`](eprint/README.md)): полноценный англоязычный LaTeX-препринт для IACR ePrint, объединяющий T01–T37, настройка тем репозитория (`post-quantum-cryptography`, `zero-knowledge`, `voleith`, `pqc`, `tensor-rank`, `cryptography`), лицензия `Apache-2.0` и фиксация тега релиза `v0.2.0`.
+- **Реально запущенные проверки (T38):**
+  - LaTeX (`pdfTeX 3.141592653-2.6-1.40.25`, `BibTeX 0.99d`, TeX Live 2023/Debian): `pdflatex` + `bibtex` + `pdflatex` × 3 → **15 страниц, 30/30 ссылок, 0 ошибок, 0 предупреждений, 0 `Overfull \hbox`** (временные файлы очищены и добавлены в `.gitignore`).
+  - CPython 3.12.16 + GCC 13.3.0: `python3 -m unittest discover -s tests -v` → **218 тестов, 0 failed, 10 skipped** (4 `T08_SOURCE`, 2 `MSOLVE`, 3 `SINGULAR`, 1 `TRSD_T34_FULL`); `python3 -m experiments.example` → `OK`; `python3 -m experiments.example_v02` → 6/6 `valid=True`; `python3 -m experiments.t26_challenge_ladder --verify-dir results/t26_challenges` → 9/9 `OK=True`, 7/7 `TZK1=True`.
+  - Эталонные файлы `src/trsd.py`, `src/fixture.py`, `results/example.json`, `src/trsd_v02.py` не изменялись.
+- **Честные ограничения и следующие шаги:** статус проекта строго *research-grade only*. Средняя стойкость TRSD v0.2 не доказана, независимый внешний криптоанализ лестницы T26 ещё не проводился, формальное доказательство EUF-CMA в QROM (4 обязательства T33) не завершено, а статический/базовый временной аудит не заменяет `dudect`/`ctgrind`, анализа ассемблера, маскирования и продакшен-аудита.
+
+
 
 
 

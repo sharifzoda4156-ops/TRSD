@@ -7,3 +7,13 @@ __pycache__/
 *.sage.py
 results/local/
 c_accel/*.so
+docs/eprint/*.aux
+docs/eprint/*.log
+docs/eprint/*.bbl
+docs/eprint/*.blg
+docs/eprint/*.out
+docs/eprint/*.toc
+docs/eprint/*.fls
+docs/eprint/*.fdb_latexmk
+docs/eprint/*.synctex.gz
+docs/eprint/*.pdf
