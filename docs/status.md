@@ -1,5 +1,9 @@
 # Состояние проекта · 21 декабря 2026
 
+## Этап 9 (T39–T44)
+
+- [x] **T39 · 21 декабря 2026** (ветка `t39/fix-eprint-theorem2-and-corridor-bound`): исправлена формула `Eq. (7)` в Теореме 2 ([trsd_v02_eprint.tex](eprint/trsd_v02_eprint.tex), [preprint_trsd_v02.md](preprint_trsd_v02.md)) на точную факторизованную сумму включения–исключения из T24 (`36`, `8 280`, `28 836`), добавлен флаг `strict_d3: bool = False` в `check_corridor_v02` (`src/trsd_v02.py`) с согласованием текста препринтов (`m <= D_3` по умолчанию и `m < D_3` при `strict_d3=True`), добавлены unit-тесты в `tests/test_t24_block_trilinear_hilbert_r3.py` и `tests/test_trsd_v02.py`. Пересобран PDF (`pdfTeX 3.141592653-2.6-1.40.25`, `BibTeX 0.99d`, TeX Live 2023/Debian): 18 страниц (`509 412` Б), 0 ошибок, 0 предупреждений, 0 `Overfull \hbox`, 0 `??`/`[?]`; временные файлы сборки удалены. Проверки (CPython 3.12.16): `test_t24` + `test_trsd_v02` (`16` тестов OK, `1` skipped `SINGULAR`), `experiments.example` (`OK`), `experiments.example_v02` (`6/6 valid=True`); `SHA-256` `results/t34_vectors.json` не изменялся.
+
 ## Этап 8
 
 - [x] [T32 · проект спецификации подписи](T32.md). Определены KeyGen, Sign, Verify и кодирование сообщения. Код TZK2 не менялся.
