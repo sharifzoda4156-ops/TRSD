@@ -1,0 +1,26 @@
+T23: TRSD v0.2 ZK Arithmetization & MPCitH / VOLEitH Analytical Cost Report
+==================================================================================================
+
+1. Strategy comparison at minimal pure-cubic corridor points (lambda=128, strict soundness)
+   Profiles: fast (tau=17,N=256,w=0), small (tau=11,130b,w=0), small+g (tau=10,N=4096,w=10b)
+Point (q,n,R,m,cal)      | Strategy                    |   |W| Mults d |  fast_B small_B  sm+g_B |   P_ext   V_ext
+------------------------------------------------------------------------------------------------------------------
+(16,8,16,360,raw)        | S1_naive_VOLEitH            |  9600  9216 2 |   84672   55488   50484 |   18432    9216
+(16,8,16,360,raw)        | S2_precommitMa_deg2_VOLEitH |  1408  1384 2 |   15040   10432    9524 |   18432    9216
+(16,8,16,360,raw)        | S3_5pass_batched_MPCitH     |   384   129 2 |   38736   27360   24884 |  147456  147456
+(16,8,16,360,raw)        | S4_direct_deg3_VOLEitH      |   384     1 3 |    6608    4976    4564 |   15360    9344
+(16,8,16,360,cal)        | S4_direct_deg3_VOLEitH      |   352     1 3 |    6336    4800    4404 |   15360    9344
+(251,8,16,360,raw)       | S1_naive_VOLEitH            |  9600  9216 2 |  166289  108299   98494 |   18432    9216
+(251,8,16,360,raw)       | S2_precommitMa_deg2_VOLEitH |  1408  1384 2 |   27025   18187   16574 |   18432    9216
+(251,8,16,360,raw)       | S3_5pass_batched_MPCitH     |   384   129 2 |   43872   30891   28094 |  147456  147456
+(251,8,16,360,raw)       | S4_direct_deg3_VOLEitH      |   384     1 3 |    9906    7110    6504 |   15360    9344
+(251,8,16,360,cal)       | S4_direct_deg3_VOLEitH      |   352     1 3 |    9362    6758    6184 |   15360    9344
+(16,9,18,459,raw)        | S4_direct_deg3_VOLEitH      |   486     1 3 |    7475    5537    5074 |   23328   14742
+(251,9,18,459,raw)       | S4_direct_deg3_VOLEitH      |   486     1 3 |   11640    8232    7524 |   23328   14742
+(16,10,20,570,raw)       | S4_direct_deg3_VOLEitH      |   600     1 3 |    8444    6164    5644 |   34000   22200
+
+2. Exact algebraic verification of S3 (batching) & S4 (degree-3 QuickSilver) on open v0.2 fixtures
+   GF(16) small n=2                 : honest(S3=True, S4=True) | tampered(S3=False, S4=False)
+   GF(16) corridor n=8,R=16,m=360   : honest(S3=True, S4=True) | tampered(S3=False, S4=False)
+   GF(251) small n=2                : honest(S3=True, S4=True) | tampered(S3=False, S4=False)
+   GF(251) corridor n=8,R=16,m=360  : honest(S3=True, S4=True) | tampered(S3=False, S4=False)
