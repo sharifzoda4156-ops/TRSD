@@ -1,0 +1,14 @@
+T25: Direct Degree-3 VOLEitH Prototype (TZK1) Benchmarks on TRSD v0.2 GF(16)
+==============================================================================================
+Fixture              Prof   | Total_B  Hdr  Wit  Corr   GGM |  Prove_ms Verify_ms | OK   
+-----------------------------------------------------------------------------------------
+small (n=2,R=2,m=3)  fast   |    3257  121    6   570  2560 |      37.1      32.2 | True 
+small (n=2,R=2,m=3)  small  |    2907  121    6   380  2400 |     347.0     342.7 | True 
+corridor (8,16,360)  fast   |    6233  121  192  3360  2560 |     684.4     350.5 | True 
+corridor (8,16,360)  small  |    4953  121  192  2240  2400 |    1016.1     681.5 | True 
+
+Negative checks on corridor (n=8, R=16, m=360, profile=fast):
+  wrong message accepted : False
+  tampered y accepted    : False
+  1-bit proof flip ok    : False
+  invalid witness proof  : False

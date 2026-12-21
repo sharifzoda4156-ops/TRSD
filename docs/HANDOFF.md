@@ -118,5 +118,18 @@ python3 -m experiments.t15_meet_in_the_middle
 - Добавлены [docs/T24.md](T24.md), `experiments/t24_block_trilinear_hilbert_r3.py`, `tests/test_t24_block_trilinear_hilbert_r3.py` (5 проверок), `results/t24_block_trilinear_hilbert_r3.txt`; обновлены `docs/status.md` и `README.md`.
 - Доказана замкнутая факторизованная формула столбцов Маколея `C_blkTri(n,R;a,b,c)` в произвольной мультистепени, доказана и точно проверена теорема о $6\binom{n-1}{2}^2\binom{n}{2}$ перекрёстных сизигиях степени 6 при $R=3, m=D_3$ (18 при $n=3$; 0 строго ниже $D_3$ и 0 при $R=4$), показано отсутствие падения $\Delta_{\text{blkTri}} \le 0$ до $d = 24$ в коридоре v0.2.
 
+## T25 и итоги Этапа 5 · 20 декабря 2026 · Рабочий stdlib-прототип `TZK1`
+
+- **Что выполнено:** [T25](T25.md), [итоги Этапа 5](T25_stage5_summary.md), `src/trsd_zk_proto.py`, `experiments/t25_zk_prototype_bench.py`, `tests/test_trsd_zk_proto.py` (4 теста), `results/t25_zk_prototype_bench.txt`; обновлены `docs/status.md`, `README.md`.
+- **Ключевые результаты:** на реальной коридорной фикстуре `(q=16, n=8, R=16, m=360)` (открытый ключ **212 Б**) рабочий Direct Degree-3 VOLEitH прототип даёт реальные байтовые доказательства **4 953 Б** (`small`, 1.02 с / 0.68 с) и **6 233 Б** (`fast`, 0.68 с / 0.35 с) на чистом Python 3.12 (stdlib). Все проверки полноты, детерминизма, подмены сообщения/`y`/битов доказательства и неверного свидетеля пройдены.
+- **Реально запущенные проверки (CPython 3.12.16):**
+  - `python3 -m unittest discover -s tests -v`: **186 тестов, 0 failed, 8 skipped** (4 `T08_SOURCE`, 2 `MSOLVE`, 2 `SINGULAR`).
+  - `python3 -m experiments.example`: `OK`.
+  - `python3 -m experiments.example_v02`: 6/6 коридорных точек `valid=True`.
+  - CAS-набор (`msolve 0.10.1` + `Singular 4.4.1`, T16/T17/T21/T24): **26 из 26 тестов OK**.
+  - Модели `src/trsd.py`, `src/fixture.py`, `src/trsd_v02.py` не изменялись.
+- **Ограничения и следующий шаг (Этап 6):** средняя стойкость TRSD v0.2 не доказана, прототип `TZK1` не является constant-time и не проходил внешний аудит. Рекомендуемый следующий шаг: **T26** (публичные слепые challenge-экземпляры $n=4..8$), **T27** (формальный QROM-анализ `TZK1` + перенос горячего ядра на C/Rust), **T28** (сравнительный препринт с MinRank/SDitH/MQOM).
+
+
 
 
