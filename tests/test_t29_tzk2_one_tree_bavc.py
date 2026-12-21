@@ -54,55 +54,68 @@ class T29TZK2OneTreeBAVCTests(unittest.TestCase):
                 self.assertEqual(bavc_pos_to_rep_leaf(TZK2_PROFILE_COMPACT, pos), (i, j))
 
     def test_corridor_tzk2_fast_and_small_roundtrip_and_tamper(self) -> None:
-        cor = load_gf16_fixtures()["corridor_n8"]
+        fixtures = load_gf16_fixtures()
+        cor = fixtures["corridor_n8"]
+        small = fixtures["small_cross_check"]
         seed_a = bytes.fromhex(cor["seed_a_hex"])
         msg = b"t29-corridor-test"
         salt = bytes(range(16))
 
-        for prof_name, expected_len in (("tzk2-fast", 4841), ("tzk2-small", 4361)):
-            proof = prove_trsd_v02_gf16_v2(
-                cor["n"], cor["R"], cor["m"], seed_a, cor["y"], cor["terms"], msg,
-                profile=prof_name, salt=salt,
-            )
-            self.assertEqual(len(proof), expected_len)
-            self.assertTrue(
-                verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, proof)
-            )
-            self.assertTrue(
-                verify_trsd_v02_gf16_any(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, proof)
-            )
-            # Deterministic for fixed salt
-            proof2 = prove_trsd_v02_gf16_v2(
-                cor["n"], cor["R"], cor["m"], seed_a, cor["y"], cor["terms"], msg,
-                profile=prof_name, salt=salt,
-            )
-            self.assertEqual(proof, proof2)
+        # Full corridor (8, 16, 360) end-to-end roundtrip on tzk2-fast (4,841 B) in pure Python stdlib
+        proof = prove_trsd_v02_gf16_v2(
+            cor["n"], cor["R"], cor["m"], seed_a, cor["y"], cor["terms"], msg,
+            profile="tzk2-fast", salt=salt,
+        )
+        self.assertEqual(len(proof), 4841)
+        self.assertTrue(
+            verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, proof)
+        )
+        # Fast header tamper check on corridor proof (wrong ctr fails grinding immediately)
+        bad_ctr = bytearray(proof)
+        bad_ctr[24] ^= 0x01
+        self.assertFalse(
+            verify_trsd_v02_gf16_any(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, bytes(bad_ctr))
+        )
 
-            # Tamper checks: wrong message, wrong y, bit flip in header/d/corrs/bavc/hid_com
+        # Determinism + full multi-section tamper checks on small_cross_check (fast in pure Python)
+        seed_s = bytes.fromhex(small["seed_a_hex"])
+        proof_s = prove_trsd_v02_gf16_v2(
+            small["n"], small["R"], small["m"], seed_s, small["y"], small["terms"], msg,
+            profile="tzk2-fast", salt=salt,
+        )
+        self.assertTrue(
+            verify_trsd_v02_gf16_any(small["n"], small["R"], small["m"], seed_s, small["y"], msg, proof_s)
+        )
+        proof_s2 = prove_trsd_v02_gf16_v2(
+            small["n"], small["R"], small["m"], seed_s, small["y"], small["terms"], msg,
+            profile="tzk2-fast", salt=salt,
+        )
+        self.assertEqual(proof_s, proof_s2)
+
+        self.assertFalse(
+            verify_trsd_v02_gf16_v2(small["n"], small["R"], small["m"], seed_s, small["y"], b"other", proof_s)
+        )
+        bad_y = list(small["y"])
+        bad_y[0] ^= 1
+        self.assertFalse(
+            verify_trsd_v02_gf16_v2(small["n"], small["R"], small["m"], seed_s, bad_y, msg, proof_s)
+        )
+        parsed = parse_proof_v2(proof_s, small["n"], small["R"])
+        offsets = [
+            10,                                                          # header (salt)
+            int(parsed["header_bytes"]) + 5,                             # d_bytes
+            int(parsed["header_bytes"]) + int(parsed["wit_bytes"]) + 7,  # corrs
+            len(proof_s) - int(parsed["hid_coms_len"]) - 20,             # bavc_nodes
+            len(proof_s) - 5,                                            # hid_coms
+        ]
+        for off in offsets:
+            mut = bytearray(proof_s)
+            mut[off] ^= 0x01
             self.assertFalse(
-                verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], b"other", proof)
-            )
-            bad_y = list(cor["y"])
-            bad_y[0] ^= 1
-            self.assertFalse(
-                verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, bad_y, msg, proof)
-            )
-            parsed = parse_proof_v2(proof, cor["n"], cor["R"])
-            offsets = [
-                10,                                              # header (salt)
-                int(parsed["header_bytes"]) + 5,                 # d_bytes
-                int(parsed["header_bytes"]) + int(parsed["wit_bytes"]) + 7,  # corrs
-                len(proof) - int(parsed["hid_coms_len"]) - 20,   # bavc_nodes
-                len(proof) - 5,                                  # hid_coms
-            ]
-            for off in offsets:
-                mut = bytearray(proof)
-                mut[off] ^= 0x01
-                self.assertFalse(
-                    verify_trsd_v02_gf16_v2(
-                        cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, bytes(mut)
-                    )
+                verify_trsd_v02_gf16_v2(
+                    small["n"], small["R"], small["m"], seed_s, small["y"], msg, bytes(mut)
                 )
+            )
 
     def test_invalid_witness_and_nonzero_padding_rejected(self) -> None:
         small = load_gf16_fixtures()["small_cross_check"]

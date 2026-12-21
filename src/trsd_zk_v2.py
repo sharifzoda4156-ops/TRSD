@@ -27,12 +27,14 @@ Improvements over TZK1 (`src/trsd_zk_proto.py`):
 
 from __future__ import annotations
 
+import ctypes
 from dataclasses import dataclass
 import hashlib
 import math
 import os
+from pathlib import Path
 from struct import Struct
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 from src.trsd_zk_proto import (
     COM_LEN,
@@ -55,6 +57,177 @@ from src.trsd_zk_proto import (
     gf2_128_mul,
     verify_trsd_v02_gf16 as verify_tzk1,
 )
+
+
+# --------------------------------------------------------------------------- #
+# 0. Pure-Python FIPS 197 AES-128 (reference fallback; C99 engine is CT/AES-NI)
+# --------------------------------------------------------------------------- #
+
+_AES_SBOX: Tuple[int, ...] = (
+    0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5, 0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
+    0xCA, 0x82, 0xC9, 0x7D, 0xFA, 0x59, 0x47, 0xF0, 0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0,
+    0xB7, 0xFD, 0x93, 0x26, 0x36, 0x3F, 0xF7, 0xCC, 0x34, 0xA5, 0xE5, 0xF1, 0x71, 0xD8, 0x31, 0x15,
+    0x04, 0xC7, 0x23, 0xC3, 0x18, 0x96, 0x05, 0x9A, 0x07, 0x12, 0x80, 0xE2, 0xEB, 0x27, 0xB2, 0x75,
+    0x09, 0x83, 0x2C, 0x1A, 0x1B, 0x6E, 0x5A, 0xA0, 0x52, 0x3B, 0xD6, 0xB3, 0x29, 0xE3, 0x2F, 0x84,
+    0x53, 0xD1, 0x00, 0xED, 0x20, 0xFC, 0xB1, 0x5B, 0x6A, 0xCB, 0xBE, 0x39, 0x4A, 0x4C, 0x58, 0xCF,
+    0xD0, 0xEF, 0xAA, 0xFB, 0x43, 0x4D, 0x33, 0x85, 0x45, 0xF9, 0x02, 0x7F, 0x50, 0x3C, 0x9F, 0xA8,
+    0x51, 0xA3, 0x40, 0x8F, 0x92, 0x9D, 0x38, 0xF5, 0xBC, 0xB6, 0xDA, 0x21, 0x10, 0xFF, 0xF3, 0xD2,
+    0xCD, 0x0C, 0x13, 0xEC, 0x5F, 0x97, 0x44, 0x17, 0xC4, 0xA7, 0x7E, 0x3D, 0x64, 0x5D, 0x19, 0x73,
+    0x60, 0x81, 0x4F, 0xDC, 0x22, 0x2A, 0x90, 0x88, 0x46, 0xEE, 0xB8, 0x14, 0xDE, 0x5E, 0x0B, 0xDB,
+    0xE0, 0x32, 0x3A, 0x0A, 0x49, 0x06, 0x24, 0x5C, 0xC2, 0xD3, 0xAC, 0x62, 0x91, 0x95, 0xE4, 0x79,
+    0xE7, 0xC8, 0x37, 0x6D, 0x8D, 0xD5, 0x4E, 0xA9, 0x6C, 0x56, 0xF4, 0xEA, 0x65, 0x7A, 0xAE, 0x08,
+    0xBA, 0x78, 0x25, 0x2E, 0x1C, 0xA6, 0xB4, 0xC6, 0xE8, 0xDD, 0x74, 0x1F, 0x4B, 0xBD, 0x8B, 0x8A,
+    0x70, 0x3E, 0xB5, 0x66, 0x48, 0x03, 0xF6, 0x0E, 0x61, 0x35, 0x57, 0xB9, 0x86, 0xC1, 0x1D, 0x9E,
+    0xE1, 0xF8, 0x98, 0x11, 0x69, 0xD9, 0x8E, 0x94, 0x9B, 0x1E, 0x87, 0xE9, 0xCE, 0x55, 0x28, 0xDF,
+    0x8C, 0xA1, 0x89, 0x0D, 0xBF, 0xE6, 0x42, 0x68, 0x41, 0x99, 0x2D, 0x0F, 0xB0, 0x54, 0xBB, 0x16,
+)
+
+_AES_RCON: Tuple[int, ...] = (
+    0x01000000, 0x02000000, 0x04000000, 0x08000000, 0x10000000,
+    0x20000000, 0x40000000, 0x80000000, 0x1B000000, 0x36000000,
+)
+
+
+def _build_aes_ttables() -> Tuple[Tuple[int, ...], Tuple[int, ...], Tuple[int, ...], Tuple[int, ...]]:
+    te0 = []
+    te1 = []
+    te2 = []
+    te3 = []
+    for s in _AES_SBOX:
+        s2 = ((s << 1) ^ (0x1B if (s & 0x80) else 0)) & 0xFF
+        s3 = s2 ^ s
+        w0 = (s2 << 24) | (s << 16) | (s << 8) | s3
+        te0.append(w0)
+        te1.append(((w0 >> 8) | (w0 << 24)) & 0xFFFFFFFF)
+        te2.append(((w0 >> 16) | (w0 << 16)) & 0xFFFFFFFF)
+        te3.append(((w0 >> 24) | (w0 << 8)) & 0xFFFFFFFF)
+    return tuple(te0), tuple(te1), tuple(te2), tuple(te3)
+
+
+_TE0, _TE1, _TE2, _TE3 = _build_aes_ttables()
+_U32_4_BE = Struct(">IIII")
+
+
+def aes128_expand_key(key: bytes) -> Tuple[int, ...]:
+    """Expand a 16-byte AES-128 key into 44 big-endian 32-bit round-key words (FIPS 197)."""
+    if len(key) != 16:
+        raise ValueError("AES-128 key must be 16 bytes")
+    sbox = _AES_SBOX
+    rcon = _AES_RCON
+    w0, w1, w2, w3 = _U32_4_BE.unpack(key)
+    rk = [w0, w1, w2, w3]
+    for r in range(10):
+        t = (
+            (sbox[(w3 >> 16) & 0xFF] << 24)
+            | (sbox[(w3 >> 8) & 0xFF] << 16)
+            | (sbox[w3 & 0xFF] << 8)
+            | sbox[(w3 >> 24) & 0xFF]
+        ) ^ rcon[r]
+        w0 ^= t
+        w1 ^= w0
+        w2 ^= w1
+        w3 ^= w2
+        rk.extend((w0, w1, w2, w3))
+    return tuple(rk)
+
+
+def _aes128_enc_words(
+    rk: Sequence[int], s0: int, s1: int, s2: int, s3: int
+) -> Tuple[int, int, int, int]:
+    """Encrypt one 128-bit block given as four big-endian 32-bit words."""
+    te0 = _TE0
+    te1 = _TE1
+    te2 = _TE2
+    te3 = _TE3
+    sbox = _AES_SBOX
+
+    s0 ^= rk[0]
+    s1 ^= rk[1]
+    s2 ^= rk[2]
+    s3 ^= rk[3]
+
+    # Rounds 1..9 (unrolled by 2 for CPython throughput)
+    t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[4]
+    t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[5]
+    t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[6]
+    t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[7]
+
+    s0 = te0[t0 >> 24] ^ te1[(t1 >> 16) & 0xFF] ^ te2[(t2 >> 8) & 0xFF] ^ te3[t3 & 0xFF] ^ rk[8]
+    s1 = te0[t1 >> 24] ^ te1[(t2 >> 16) & 0xFF] ^ te2[(t3 >> 8) & 0xFF] ^ te3[t0 & 0xFF] ^ rk[9]
+    s2 = te0[t2 >> 24] ^ te1[(t3 >> 16) & 0xFF] ^ te2[(t0 >> 8) & 0xFF] ^ te3[t1 & 0xFF] ^ rk[10]
+    s3 = te0[t3 >> 24] ^ te1[(t0 >> 16) & 0xFF] ^ te2[(t1 >> 8) & 0xFF] ^ te3[t2 & 0xFF] ^ rk[11]
+
+    t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[12]
+    t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[13]
+    t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[14]
+    t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[15]
+
+    s0 = te0[t0 >> 24] ^ te1[(t1 >> 16) & 0xFF] ^ te2[(t2 >> 8) & 0xFF] ^ te3[t3 & 0xFF] ^ rk[16]
+    s1 = te0[t1 >> 24] ^ te1[(t2 >> 16) & 0xFF] ^ te2[(t3 >> 8) & 0xFF] ^ te3[t0 & 0xFF] ^ rk[17]
+    s2 = te0[t2 >> 24] ^ te1[(t3 >> 16) & 0xFF] ^ te2[(t0 >> 8) & 0xFF] ^ te3[t1 & 0xFF] ^ rk[18]
+    s3 = te0[t3 >> 24] ^ te1[(t0 >> 16) & 0xFF] ^ te2[(t1 >> 8) & 0xFF] ^ te3[t2 & 0xFF] ^ rk[19]
+
+    t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[20]
+    t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[21]
+    t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[22]
+    t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[23]
+
+    s0 = te0[t0 >> 24] ^ te1[(t1 >> 16) & 0xFF] ^ te2[(t2 >> 8) & 0xFF] ^ te3[t3 & 0xFF] ^ rk[24]
+    s1 = te0[t1 >> 24] ^ te1[(t2 >> 16) & 0xFF] ^ te2[(t3 >> 8) & 0xFF] ^ te3[t0 & 0xFF] ^ rk[25]
+    s2 = te0[t2 >> 24] ^ te1[(t3 >> 16) & 0xFF] ^ te2[(t0 >> 8) & 0xFF] ^ te3[t1 & 0xFF] ^ rk[26]
+    s3 = te0[t3 >> 24] ^ te1[(t0 >> 16) & 0xFF] ^ te2[(t1 >> 8) & 0xFF] ^ te3[t2 & 0xFF] ^ rk[27]
+
+    t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[28]
+    t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[29]
+    t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[30]
+    t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[31]
+
+    s0 = te0[t0 >> 24] ^ te1[(t1 >> 16) & 0xFF] ^ te2[(t2 >> 8) & 0xFF] ^ te3[t3 & 0xFF] ^ rk[32]
+    s1 = te0[t1 >> 24] ^ te1[(t2 >> 16) & 0xFF] ^ te2[(t3 >> 8) & 0xFF] ^ te3[t0 & 0xFF] ^ rk[33]
+    s2 = te0[t2 >> 24] ^ te1[(t3 >> 16) & 0xFF] ^ te2[(t0 >> 8) & 0xFF] ^ te3[t1 & 0xFF] ^ rk[34]
+    s3 = te0[t3 >> 24] ^ te1[(t0 >> 16) & 0xFF] ^ te2[(t1 >> 8) & 0xFF] ^ te3[t2 & 0xFF] ^ rk[35]
+
+    t0 = te0[s0 >> 24] ^ te1[(s1 >> 16) & 0xFF] ^ te2[(s2 >> 8) & 0xFF] ^ te3[s3 & 0xFF] ^ rk[36]
+    t1 = te0[s1 >> 24] ^ te1[(s2 >> 16) & 0xFF] ^ te2[(s3 >> 8) & 0xFF] ^ te3[s0 & 0xFF] ^ rk[37]
+    t2 = te0[s2 >> 24] ^ te1[(s3 >> 16) & 0xFF] ^ te2[(s0 >> 8) & 0xFF] ^ te3[s1 & 0xFF] ^ rk[38]
+    t3 = te0[s3 >> 24] ^ te1[(s0 >> 16) & 0xFF] ^ te2[(s1 >> 8) & 0xFF] ^ te3[s2 & 0xFF] ^ rk[39]
+
+    # Round 10 (no MixColumns)
+    o0 = (
+        (sbox[t0 >> 24] << 24)
+        | (sbox[(t1 >> 16) & 0xFF] << 16)
+        | (sbox[(t2 >> 8) & 0xFF] << 8)
+        | sbox[t3 & 0xFF]
+    ) ^ rk[40]
+    o1 = (
+        (sbox[t1 >> 24] << 24)
+        | (sbox[(t2 >> 16) & 0xFF] << 16)
+        | (sbox[(t3 >> 8) & 0xFF] << 8)
+        | sbox[t0 & 0xFF]
+    ) ^ rk[41]
+    o2 = (
+        (sbox[t2 >> 24] << 24)
+        | (sbox[(t3 >> 16) & 0xFF] << 16)
+        | (sbox[(t0 >> 8) & 0xFF] << 8)
+        | sbox[t1 & 0xFF]
+    ) ^ rk[42]
+    o3 = (
+        (sbox[t3 >> 24] << 24)
+        | (sbox[(t0 >> 16) & 0xFF] << 16)
+        | (sbox[(t1 >> 8) & 0xFF] << 8)
+        | sbox[t2 & 0xFF]
+    ) ^ rk[43]
+    return o0, o1, o2, o3
+
+
+def aes128_encrypt_block(key: bytes, block: bytes) -> bytes:
+    """Encrypt a single 16-byte block with AES-128 (FIPS 197)."""
+    if len(block) != 16:
+        raise ValueError("AES-128 block must be 16 bytes")
+    rk = aes128_expand_key(key)
+    s0, s1, s2, s3 = _U32_4_BE.unpack(block)
+    o0, o1, o2, o3 = _aes128_enc_words(rk, s0, s1, s2, s3)
+    return _U32_4_BE.pack(o0, o1, o2, o3)
 
 
 # --------------------------------------------------------------------------- #
@@ -158,7 +331,7 @@ TZK2_HEADER_STRUCT = Struct(">4sB16sI16s16s32s")
 
 
 # --------------------------------------------------------------------------- #
-# 2. Interleaved One-Tree BAVC geometry & opening/reconstruction
+# 2. Interleaved One-Tree BAVC geometry & AES-128-CTR/MMO tree expansion
 # --------------------------------------------------------------------------- #
 
 
@@ -207,12 +380,24 @@ def bavc_opening_indices(prof: TZK2Profile, delta_indices: Sequence[int]) -> Lis
     return revealed
 
 
-def _bavc_expand_node(node_seed: bytes, salt: bytes, node_idx: int) -> Tuple[bytes, bytes]:
-    """Expand 16-byte parent seed into two 16-byte child seeds (domain-separated by node_idx)."""
-    raw = hashlib.shake_256(
-        b"TRSD-ZK2-NODE" + salt + node_idx.to_bytes(4, "big") + node_seed
-    ).digest(2 * SEED_LEN)
-    return raw[:SEED_LEN], raw[SEED_LEN:]
+def _bavc_expand_node(node_seed: bytes, salt_w: Tuple[int, int, int, int], node_idx: int) -> Tuple[bytes, bytes]:
+    """
+    Expand 16-byte parent seed into two 16-byte child seeds using AES-128 in MMO mode
+    with tweak `T(domain=0x01, rep_i=0, idx=node_idx, blk_ctr={0,1}) XOR salt`.
+    """
+    rk = aes128_expand_key(node_seed)
+    sw0, sw1, sw2, sw3 = salt_w
+    # bytes 0..3: domain=0x01, rep=0x00, idx[31..16]; bytes 4..7: idx[15..0], ctr[15..0]
+    b0 = sw0 ^ (0x01000000 | (node_idx >> 16))
+    b1_base = sw1 ^ ((node_idx & 0xFFFF) << 16)
+
+    o0, o1, o2, o3 = _aes128_enc_words(rk, b0, b1_base, sw2, sw3)
+    left = _U32_4_BE.pack(o0 ^ b0, o1 ^ b1_base, o2 ^ sw2, o3 ^ sw3)
+
+    b1_1 = b1_base ^ 1
+    o0, o1, o2, o3 = _aes128_enc_words(rk, b0, b1_1, sw2, sw3)
+    right = _U32_4_BE.pack(o0 ^ b0, o1 ^ b1_1, o2 ^ sw2, o3 ^ sw3)
+    return left, right
 
 
 def _bavc_build_one_tree(root_seed: bytes, L_tot: int, salt: bytes) -> List[bytes]:
@@ -220,10 +405,11 @@ def _bavc_build_one_tree(root_seed: bytes, L_tot: int, salt: bytes) -> List[byte
     Build single complete binary GGM tree in 1-indexed heap array `nodes[1 .. 2*L_tot - 1]`.
     Internal nodes: `1 .. L_tot - 1`. Leaves: `L_tot .. 2*L_tot - 1`.
     """
+    salt_w = _U32_4_BE.unpack(salt)
     nodes = [b""] * (2 * L_tot)
     nodes[1] = root_seed
     for u in range(1, L_tot):
-        left, right = _bavc_expand_node(nodes[u], salt, u)
+        left, right = _bavc_expand_node(nodes[u], salt_w, u)
         nodes[2 * u] = left
         nodes[2 * u + 1] = right
     return nodes
@@ -236,26 +422,50 @@ def _bavc_reconstruct_leaves(
     salt: bytes,
 ) -> List[Optional[bytes]]:
     """Reconstruct all L_tot leaf seeds except the tau hidden leaves (which remain None)."""
+    salt_w = _U32_4_BE.unpack(salt)
     nodes: List[Optional[bytes]] = [None] * (2 * L_tot)
     for k, u in enumerate(revealed_nodes):
         nodes[u] = opening_bytes[k * SEED_LEN : (k + 1) * SEED_LEN]
     for u in range(1, L_tot):
         ns = nodes[u]
         if ns is not None:
-            left, right = _bavc_expand_node(ns, salt, u)
+            left, right = _bavc_expand_node(ns, salt_w, u)
             nodes[2 * u] = left
             nodes[2 * u + 1] = right
     return nodes[L_tot:]
 
 
 def _bavc_leaf_commit_and_tape(
-    leaf_seed: bytes, salt: bytes, rep_i: int, leaf_j: int, tape_bytes: int
+    leaf_seed: bytes, salt_w: Tuple[int, int, int, int], rep_i: int, leaf_j: int, tape_bytes: int
 ) -> Tuple[bytes, int]:
-    """Derive 32-byte commitment and packed tape integer from a leaf seed."""
-    raw = hashlib.shake_256(
-        b"TRSD-ZK2-LEAF" + salt + bytes((rep_i,)) + leaf_j.to_bytes(4, "big") + leaf_seed
-    ).digest(COM_LEN + tape_bytes)
-    return raw[:COM_LEN], int.from_bytes(raw[COM_LEN:], "little")
+    """
+    Derive 32-byte commitment (AES-128 MMO, domain=0x02) and packed tape integer
+    (AES-128-CTR, domain=0x03) from a 16-byte leaf seed with a single key expansion.
+    """
+    rk = aes128_expand_key(leaf_seed)
+    sw0, sw1, sw2, sw3 = salt_w
+    rep_hi = (rep_i & 0xFF) << 16
+    idx_hi = (leaf_j >> 16) & 0xFFFF
+    b1_base = sw1 ^ ((leaf_j & 0xFFFF) << 16)
+
+    # Leaf commitment: 2 MMO blocks (domain = 0x02, ctr = 0, 1)
+    c_b0 = sw0 ^ (0x02000000 | rep_hi | idx_hi)
+    o0, o1, o2, o3 = _aes128_enc_words(rk, c_b0, b1_base, sw2, sw3)
+    com0 = _U32_4_BE.pack(o0 ^ c_b0, o1 ^ b1_base, o2 ^ sw2, o3 ^ sw3)
+    b1_1 = b1_base ^ 1
+    o0, o1, o2, o3 = _aes128_enc_words(rk, c_b0, b1_1, sw2, sw3)
+    com1 = _U32_4_BE.pack(o0 ^ c_b0, o1 ^ b1_1, o2 ^ sw2, o3 ^ sw3)
+    com = com0 + com1
+
+    # Leaf tape: AES-128-CTR (domain = 0x03, ctr = 0 .. ceil(tape_bytes/16) - 1)
+    t_b0 = sw0 ^ (0x03000000 | rep_hi | idx_hi)
+    n_blocks = (tape_bytes + 15) // 16
+    tape_buf = bytearray(n_blocks * 16)
+    pack_into = _U32_4_BE.pack_into
+    for c in range(n_blocks):
+        o0, o1, o2, o3 = _aes128_enc_words(rk, t_b0, b1_base ^ c, sw2, sw3)
+        pack_into(tape_buf, c * 16, o0, o1, o2, o3)
+    return com, int.from_bytes(tape_buf[:tape_bytes], "little")
 
 
 # --------------------------------------------------------------------------- #
@@ -313,7 +523,196 @@ def _check_delta_bavc_from_ctr(
 
 
 # --------------------------------------------------------------------------- #
-# 4. Public API: prove_v2, parse_proof_v2, verify_v2, verify_any
+# 4. Optional full C99 constant-time TZK2 engine (AES-NI/PCLMULQDQ or portable)
+# --------------------------------------------------------------------------- #
+
+
+class TZK2CEngine:
+    """
+    ctypes wrapper around the optional self-contained C99 constant-time TZK2 engine
+    (`c_accel/trsd_tzk2.c`). Produces bit-for-bit identical proofs to pure-Python stdlib.
+    """
+
+    def __init__(self, lib_path: str) -> None:
+        self.lib_path = str(lib_path)
+        self._lib = ctypes.CDLL(self.lib_path)
+
+        self._lib.trsd_tzk2_backend_info.argtypes = []
+        self._lib.trsd_tzk2_backend_info.restype = ctypes.c_int
+
+        self._lib.trsd_tzk2_aes128_block.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+        ]
+        self._lib.trsd_tzk2_aes128_block.restype = None
+
+        self._lib.trsd_tzk2_prove.argtypes = [
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.POINTER(ctypes.c_size_t),
+        ]
+        self._lib.trsd_tzk2_prove.restype = ctypes.c_int
+
+        self._lib.trsd_tzk2_verify.argtypes = [
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+            ctypes.c_char_p,
+            ctypes.c_size_t,
+        ]
+        self._lib.trsd_tzk2_verify.restype = ctypes.c_int
+
+        flags = int(self._lib.trsd_tzk2_backend_info())
+        self.has_aesni = bool(flags & 1)
+        self.has_pclmul = bool(flags & 2)
+        self.has_avx2 = bool(flags & 4)
+        if self.has_aesni and self.has_pclmul:
+            self.backend_name = "c99-aesni-pclmul"
+        else:
+            self.backend_name = "c99-portable"
+
+    def aes128_encrypt_block(self, key: bytes, block: bytes) -> bytes:
+        if len(key) != 16 or len(block) != 16:
+            raise ValueError("AES-128 key and block must be 16 bytes")
+        out = ctypes.create_string_buffer(16)
+        self._lib.trsd_tzk2_aes128_block(key, block, out)
+        return out.raw
+
+    def prove(
+        self,
+        n: int,
+        R: int,
+        m: int,
+        seed_a: bytes,
+        y: Sequence[int],
+        terms: Sequence[Sequence[Sequence[int]]],
+        message: bytes,
+        profile: str = "tzk2-fast",
+        salt: Optional[bytes] = None,
+    ) -> bytes:
+        if profile not in TZK2_PROFILES_BY_NAME:
+            raise ValueError(
+                f"unknown TZK2 profile {profile!r}; choose from {sorted(TZK2_PROFILES_BY_NAME)}"
+            )
+        if len(seed_a) != 32:
+            raise ValueError("seed_a must be 32 bytes")
+        if len(y) != m:
+            raise ValueError("y length must equal m")
+        prof = TZK2_PROFILES_BY_NAME[profile]
+        w_flat = _flatten_witness(terms, n, R)
+        if salt is None:
+            salt_bytes = os.urandom(16)
+        else:
+            if len(salt) != 16:
+                raise ValueError("salt must be 16 bytes")
+            salt_bytes = salt
+
+        y_buf = bytes(int(v) & 0xF for v in y)
+        w_buf = bytes(w_flat)
+        cap = prof.proof_size_bytes(n, R)
+        out_buf = ctypes.create_string_buffer(cap)
+        out_len = ctypes.c_size_t(0)
+        rc = self._lib.trsd_tzk2_prove(
+            int(n),
+            int(R),
+            int(m),
+            seed_a,
+            y_buf,
+            w_buf,
+            message,
+            len(message),
+            prof.profile_id,
+            salt_bytes,
+            out_buf,
+            cap,
+            ctypes.byref(out_len),
+        )
+        if rc != 0:
+            raise RuntimeError(f"trsd_tzk2_prove failed with error code {rc}")
+        return out_buf.raw[: out_len.value]
+
+    def verify(
+        self,
+        n: int,
+        R: int,
+        m: int,
+        seed_a: bytes,
+        y: Sequence[int],
+        message: bytes,
+        proof: bytes,
+    ) -> bool:
+        if len(seed_a) != 32 or len(y) != m:
+            return False
+        y_buf = bytes(int(v) & 0xF for v in y)
+        rc = self._lib.trsd_tzk2_verify(
+            int(n),
+            int(R),
+            int(m),
+            seed_a,
+            y_buf,
+            message,
+            len(message),
+            proof,
+            len(proof),
+        )
+        return rc == 1
+
+
+def load_tzk2_c_engine(lib_path: Optional[str] = None) -> Optional[TZK2CEngine]:
+    """
+    Attempt to load the optional C99 TZK2 engine shared library.
+    Returns None cleanly if no binary is built, enabling transparent Python stdlib fallback.
+    """
+    if lib_path is not None:
+        if not os.path.isfile(lib_path):
+            return None
+        try:
+            return TZK2CEngine(lib_path)
+        except OSError:
+            return None
+
+    repo_root = Path(__file__).resolve().parent.parent
+    candidates = [
+        repo_root / "c_accel" / "libtrsd_tzk2_aesni.so",
+        repo_root / "c_accel" / "libtrsd_tzk2.so",
+        repo_root / "c_accel" / "libtrsd_tzk2_portable.so",
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                return TZK2CEngine(str(cand))
+            except OSError:
+                continue
+    return None
+
+
+def _resolve_c_engine(c_engine: Union[None, str, TZK2CEngine]) -> Optional[TZK2CEngine]:
+    if c_engine is None:
+        return None
+    if isinstance(c_engine, TZK2CEngine):
+        return c_engine
+    if c_engine == "auto":
+        return load_tzk2_c_engine()
+    raise ValueError(f"invalid c_engine argument: {c_engine!r}")
+
+
+# --------------------------------------------------------------------------- #
+# 5. Public API: prove_v2, parse_proof_v2, verify_v2, verify_any
 # --------------------------------------------------------------------------- #
 
 
@@ -328,11 +727,16 @@ def prove_trsd_v02_gf16_v2(
     profile: str = "tzk2-fast",
     salt: Optional[bytes] = None,
     accel: Optional[GF128CAccel] = None,
+    c_engine: Union[None, str, TZK2CEngine] = None,
 ) -> bytes:
     """
-    Generate a TZK2 (Interleaved One-Tree BAVC + Direct Degree-3 VOLEitH) NIZK proof
-    for TRSD v0.2 over GF(16) bound to `message`.
+    Generate a TZK2 (Interleaved One-Tree BAVC + AES-128-CTR + Direct Degree-3 VOLEitH)
+    NIZK proof for TRSD v0.2 over GF(16) bound to `message`.
     """
+    eng = _resolve_c_engine(c_engine)
+    if eng is not None:
+        return eng.prove(n, R, m, seed_a, y, terms, message, profile=profile, salt=salt)
+
     if profile not in TZK2_PROFILES_BY_NAME:
         raise ValueError(
             f"unknown TZK2 profile {profile!r}; choose from {sorted(TZK2_PROFILES_BY_NAME)}"
@@ -350,6 +754,7 @@ def prove_trsd_v02_gf16_v2(
             raise ValueError("salt must be 16 bytes")
         salt_bytes = salt
 
+    salt_w = _U32_4_BE.unpack(salt_bytes)
     inst_hash = _instance_digest(n, R, m, seed_a, y)
     # Single 16-byte root seed for the merged One-Tree BAVC (hedged deterministic derivation)
     root_seed = hashlib.shake_256(
@@ -373,7 +778,7 @@ def prove_trsd_v02_gf16_v2(
         for j in range(num_leaves):
             pos = bavc_leaf_pos(prof, i, j)
             com_ij, tape_int = _bavc_leaf_commit_and_tape(
-                tree_nodes[L_tot + pos], salt_bytes, i, j, tape_bytes
+                tree_nodes[L_tot + pos], salt_w, i, j, tape_bytes
             )
             coms_i.append(com_ij)
             tree_hasher.update(com_ij)
@@ -519,11 +924,16 @@ def verify_trsd_v02_gf16_v2(
     message: bytes,
     proof: bytes,
     accel: Optional[GF128CAccel] = None,
+    c_engine: Union[None, str, TZK2CEngine] = None,
 ) -> bool:
     """
-    Verify a TZK2 (Interleaved One-Tree BAVC + Direct Degree-3 VOLEitH) NIZK proof
-    for TRSD v0.2 over GF(16).
+    Verify a TZK2 (Interleaved One-Tree BAVC + AES-128-CTR + Direct Degree-3 VOLEitH)
+    NIZK proof for TRSD v0.2 over GF(16).
     """
+    eng = _resolve_c_engine(c_engine)
+    if eng is not None:
+        return eng.verify(n, R, m, seed_a, y, message, proof)
+
     try:
         parsed = parse_proof_v2(proof, n, R)
     except ValueError:
@@ -557,6 +967,7 @@ def verify_trsd_v02_gf16_v2(
     L_ext = L + 64
     tape_bytes = (L_ext + 1) // 2
     L_tot = prof.total_leaves
+    salt_w = _U32_4_BE.unpack(salt_bytes)
 
     # 2. Reconstruct all-but-tau leaves from the single One-Tree opening
     leaves = _bavc_reconstruct_leaves(revealed_nodes, bavc_nodes_bytes, L_tot, salt_bytes)
@@ -584,7 +995,7 @@ def verify_trsd_v02_gf16_v2(
                 continue
             if leaf_sd is None:
                 return False
-            com_ij, tape_int = _bavc_leaf_commit_and_tape(leaf_sd, salt_bytes, i, j, tape_bytes)
+            com_ij, tape_int = _bavc_leaf_commit_and_tape(leaf_sd, salt_w, i, j, tape_bytes)
             tree_hasher.update(com_ij)
             diff = j ^ hid
             b = 0
@@ -664,6 +1075,7 @@ def verify_trsd_v02_gf16_any(
     message: bytes,
     proof: bytes,
     accel: Optional[GF128CAccel] = None,
+    c_engine: Union[None, str, TZK2CEngine] = None,
 ) -> bool:
     """
     Backward-compatible unified verifier dispatching on 4-byte magic:
@@ -676,5 +1088,7 @@ def verify_trsd_v02_gf16_any(
     if magic == TZK1_MAGIC:
         return verify_tzk1(n, R, m, seed_a, y, message, proof, accel=accel)
     if magic == TZK2_MAGIC:
-        return verify_trsd_v02_gf16_v2(n, R, m, seed_a, y, message, proof, accel=accel)
+        return verify_trsd_v02_gf16_v2(
+            n, R, m, seed_a, y, message, proof, accel=accel, c_engine=c_engine
+        )
     return False

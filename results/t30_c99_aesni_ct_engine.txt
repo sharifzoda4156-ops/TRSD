@@ -1,0 +1,41 @@
+====================================================================================
+TRSD v0.2 — Stage 7 (T30): Full Constant-Time C99 TZK2 Engine (AES-CTR/AES-NI)
+====================================================================================
+Python:   3.12.16 (main, Nov 17 2026, 23:02:19) [GCC 13.3.0]
+GCC:      gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+CPU:      Intel(R) Xeon(R) CPU @ 2.30GHz (x86_64; aes=True, pclmulqdq=True, avx2=True)
+
+1. FIPS 197 AES-128 Known-Answer Tests (Appendix B & C.1)
+------------------------------------------------------------------------------------
+  KAT-1: python-stdlib=OK | c99-portable=True | c99-aesni-pclmul=True
+  KAT-2: python-stdlib=OK | c99-portable=True | c99-aesni-pclmul=True
+
+2. Cross-Backend Bit-for-Bit Proof Identity (same salt)
+------------------------------------------------------------------------------------
+  small_cross_check (4,4,36) tzk2-fast (2609 B): py==port=True, py==aesni=True
+  corridor_n8 (8,16,360) tzk2-fast    (4841 B): py==port=True, py==aesni=True
+  corridor_n8 (8,16,360) tzk2-small   (4361 B): port==aesni=True (cross-verified OK)
+  corridor_n8 (8,16,360) tzk2-compact (3849 B): port==aesni=True (cross-verified OK)
+
+3. Corridor (GF(16), n=8, R=16, m=360) Benchmarks (median over multi-salt runs)
+------------------------------------------------------------------------------------
+Profile       |   Size |      Python stdlib |  C99 portable (CT) |    C99 AES-NI+PCLMUL
+------------------------------------------------------------------------------------
+tzk2-fast     |  4841B |    10589/ 10392 ms |   161.86/154.58 ms |       8.41/  6.48 ms
+tzk2-small    |  4361B |     (deferred T31) |   553.84/584.38 ms |      22.74/ 21.54 ms
+tzk2-compact  |  3849B |     (deferred T31) | 3828.51/3724.28 ms |     175.66/165.32 ms
+
+4. Constant-Time Audit (`c_accel/trsd_tzk2.c`)
+------------------------------------------------------------------------------------
+  [static]  zero_256_byte_lookup_tables             : PASS
+  [static]  zero_sbox_or_ttable_arrays              : PASS
+  [static]  has_bitsliced_boyar_peralta_sbox        : PASS
+  [static]  has_ct_subword_in_key_schedule          : PASS
+  [static]  has_branchless_ct_gf16_emb              : PASS
+  [static]  has_branchless_assemble_ext_vector      : PASS
+  [static]  has_unconditional_prover_deg3           : PASS
+  [static]  has_volatile_ct_memzero                 : PASS
+  [static]  zeroizes_tree_and_vole_buffers          : PASS
+  [runtime] sparse vs dense witness (20 interleaved salts, tzk2-fast):
+            dense median=8.06 ms, zero-witness median=7.28 ms, rel_diff=9.7%
+  [caveat]  Basic timing check only (grinding ctr adds public variance); formal side-channel evaluation (dudect / ctgrind / power SCA) remains out of scope.
