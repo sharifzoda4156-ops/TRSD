@@ -3,7 +3,7 @@ import shutil
 import unittest
 
 from experiments.t16_cubic_dreg import evaluate_instance
-from experiments.t17_degree_drop import (
+from experiments.t16b_degree_drop import (
     first_divergence, make_dense_control, parse_dim_output, parse_hilbert_output,
     semiregular_series, singular_script, top_degree_polys,
 )
@@ -11,7 +11,7 @@ from experiments.t17_degree_drop import (
 SINGULAR = os.environ.get("SINGULAR") or shutil.which("Singular")
 
 
-class T17Test(unittest.TestCase):
+class T16bTest(unittest.TestCase):
     def test_semiregular_series_clipped(self):
         # one cubic in two variables never reaches a non-positive coefficient
         self.assertEqual(semiregular_series(2, 1, 3, 6), [1, 2, 3, 3, 3, 3, 3])
@@ -47,7 +47,7 @@ class T17Test(unittest.TestCase):
     @unittest.skipUnless(SINGULAR, "Singular not found")
     def test_singular_smoke_zero_dimensional_gauge(self):
         from experiments.t16_cubic_dreg import make_instance
-        from experiments.t17_degree_drop import run_singular
+        from experiments.t16b_degree_drop import run_singular
         names, polys, _, _, _ = make_instance(2, 2, 8, 32003, 1)
         out, timed_out = run_singular(SINGULAR, singular_script(names, polys, 32003, None, "dim"), 120)
         self.assertFalse(timed_out)

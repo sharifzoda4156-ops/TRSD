@@ -1,0 +1,382 @@
+[
+ {
+  "n": 4,
+  "R": 2,
+  "m": 20,
+  "N": 20,
+  "fix": 10,
+  "N_rem": 10,
+  "M4_TRSD": {
+   "rounds": 5,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 370,
+   "max_cols": 238,
+   "timed_out": false,
+   "seconds": 1.2,
+   "basis_len": 10
+  },
+  "M3_blkTri": {
+   "rounds": 5,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 370,
+   "max_cols": 238,
+   "timed_out": false,
+   "seconds": 1.2,
+   "basis_len": 10
+  },
+  "M2_genTri": {
+   "rounds": 9,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 1625,
+   "max_cols": 2286,
+   "timed_out": false,
+   "seconds": 2.1,
+   "basis_len": 10
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 28,
+  "N": 20,
+  "fix": 8,
+  "N_rem": 12,
+  "M4_TRSD": {
+   "rounds": 6,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 371,
+   "max_cols": 400,
+   "timed_out": false,
+   "seconds": 0.4,
+   "basis_len": 12
+  },
+  "M3_blkTri": {
+   "rounds": 6,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 371,
+   "max_cols": 400,
+   "timed_out": false,
+   "seconds": 0.2,
+   "basis_len": 12
+  },
+  "M2_genTri": {
+   "rounds": 10,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 1831,
+   "max_cols": 2450,
+   "timed_out": false,
+   "seconds": 1.1,
+   "basis_len": 12
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 28,
+  "N": 20,
+  "fix": 5,
+  "N_rem": 15,
+  "M4_TRSD": {
+   "rounds": 9,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 9870,
+   "max_cols": 9741,
+   "timed_out": false,
+   "seconds": 2.0,
+   "basis_len": 15
+  },
+  "M3_blkTri": {
+   "rounds": 10,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 9868,
+   "max_cols": 9827,
+   "timed_out": false,
+   "seconds": 2.3,
+   "basis_len": 15
+  },
+  "M2_genTri": {
+   "rounds": 4,
+   "d_f4": 6,
+   "d_new": 6,
+   "max_rows": 17973,
+   "max_cols": 28983,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 36,
+  "N": 20,
+  "fix": 6,
+  "N_rem": 14,
+  "M4_TRSD": {
+   "rounds": 5,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 732,
+   "max_cols": 534,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 14
+  },
+  "M3_blkTri": {
+   "rounds": 5,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 732,
+   "max_cols": 534,
+   "timed_out": false,
+   "seconds": 0.1,
+   "basis_len": 14
+  },
+  "M2_genTri": {
+   "rounds": 8,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 14847,
+   "max_cols": 10758,
+   "timed_out": false,
+   "seconds": 4.8,
+   "basis_len": 14
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 36,
+  "N": 20,
+  "fix": 5,
+  "N_rem": 15,
+  "M4_TRSD": {
+   "rounds": 7,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 1872,
+   "max_cols": 2117,
+   "timed_out": false,
+   "seconds": 0.3,
+   "basis_len": 15
+  },
+  "M3_blkTri": {
+   "rounds": 8,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 1880,
+   "max_cols": 2182,
+   "timed_out": false,
+   "seconds": 0.3,
+   "basis_len": 15
+  },
+  "M2_genTri": {
+   "rounds": 4,
+   "d_f4": 6,
+   "d_new": 6,
+   "max_rows": 23716,
+   "max_cols": 26497,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 36,
+  "N": 20,
+  "fix": 4,
+  "N_rem": 16,
+  "M4_TRSD": {
+   "rounds": 8,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 3263,
+   "max_cols": 3222,
+   "timed_out": false,
+   "seconds": 1.0,
+   "basis_len": 16
+  },
+  "M3_blkTri": {
+   "rounds": 10,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 9293,
+   "max_cols": 3938,
+   "timed_out": false,
+   "seconds": 1.9,
+   "basis_len": 16
+  },
+  "M2_genTri": {
+   "rounds": 3,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 4260,
+   "max_cols": 9804,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  }
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 36,
+  "N": 20,
+  "fix": 3,
+  "N_rem": 17,
+  "M4_TRSD": {
+   "rounds": 6,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 21067,
+   "max_cols": 16876,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  },
+  "M3_blkTri": {
+   "rounds": 5,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 19869,
+   "max_cols": 21919,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  },
+  "M2_genTri": {
+   "rounds": 3,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 4832,
+   "max_cols": 14012,
+   "timed_out": true,
+   "seconds": 15.0,
+   "basis_len": null
+  }
+ },
+ {
+  "n": 4,
+  "R": 3,
+  "m": 36,
+  "N": 30,
+  "fix": 18,
+  "N_rem": 12,
+  "M4_TRSD": {
+   "rounds": 3,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 62,
+   "max_cols": 41,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 12
+  },
+  "M3_blkTri": {
+   "rounds": 4,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 70,
+   "max_cols": 49,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 12
+  },
+  "M2_genTri": {
+   "rounds": 9,
+   "d_f4": 5,
+   "d_new": 5,
+   "max_rows": 4505,
+   "max_cols": 1783,
+   "timed_out": false,
+   "seconds": 0.4,
+   "basis_len": 12
+  }
+ },
+ {
+  "n": 3,
+  "R": 4,
+  "m": 12,
+  "N": 28,
+  "fix": 20,
+  "N_rem": 8,
+  "M4_TRSD": {
+   "rounds": 2,
+   "d_f4": 2,
+   "d_new": 2,
+   "max_rows": 14,
+   "max_cols": 12,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 8
+  },
+  "M3_blkTri": {
+   "rounds": 2,
+   "d_f4": 2,
+   "d_new": 2,
+   "max_rows": 14,
+   "max_cols": 12,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 8
+  },
+  "M2_genTri": {
+   "rounds": 7,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 274,
+   "max_cols": 295,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 8
+  }
+ },
+ {
+  "n": 4,
+  "R": 5,
+  "m": 36,
+  "N": 50,
+  "fix": 38,
+  "N_rem": 12,
+  "M4_TRSD": {
+   "rounds": 3,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 36,
+   "max_cols": 23,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 12
+  },
+  "M3_blkTri": {
+   "rounds": 3,
+   "d_f4": 3,
+   "d_new": 3,
+   "max_rows": 36,
+   "max_cols": 23,
+   "timed_out": false,
+   "seconds": 0.0,
+   "basis_len": 12
+  },
+  "M2_genTri": {
+   "rounds": 8,
+   "d_f4": 4,
+   "d_new": 4,
+   "max_rows": 3310,
+   "max_cols": 1467,
+   "timed_out": false,
+   "seconds": 0.2,
+   "basis_len": 12
+  }
+ }
+]

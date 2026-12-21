@@ -1,5 +1,5 @@
 """
-T17: why the measured F4 degree of the direct cubic system is below the dense
+T16b: why the measured F4 degree of the direct cubic system is below the dense
 Bardet estimate, and where the Hilbert series of the trilinear system departs from
 the semi-regular one.
 

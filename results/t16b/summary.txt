@@ -1,4 +1,4 @@
-# T17 raw summary (msolve 0.10.1, Singular from passagemath-singular 10.8.17, q=32003, seed 2026, one instance per point)
+# T16b raw summary (msolve 0.10.1, Singular from passagemath-singular 10.8.17, q=32003, seed 2026, one instance per point)
 
 ## msolve n=3 R=2 (N=14): structured vs dense control
 structured m=18 bardet=12 d_F4=5  16737x9388 8.7s limit=1500

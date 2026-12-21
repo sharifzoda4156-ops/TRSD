@@ -1,0 +1,51 @@
+T22: Higher-Degree (Nonlinear) Flattenings and Rank-Method Barriers in TRSD v0.2
+==============================================================================================
+
+1. Known-tensor degree-1 flattening thresholds vs v0.2 corridor and EGOW barrier
+ n  n^3 | 1-mode Strassen Koszul | v0.2 R=2n EGOW 8n generic~
+-------------------------------------------------------------
+ 3   27 |      2        3      4 |         6      24        4
+ 4   64 |      3        4      5 |         8      32        7
+ 5  125 |      4        6      8 |        10      40       10
+ 7  343 |      6        9     12 |        14      56       19
+ 8  512 |      7       10     12 |        16      64       24
+ 9  729 |      8       12     16 |        18      72       30
+10 1000 |      9       13     16 |        20      80       36
+12 1728 |     11       16     20 |        24      96       51
+
+2. Exact rank experiments on concrete degree-2 flattenings (n=3, n^2=9, n^3=27, seed=2026)
+   Demonstrates: (a) M_naive & C^(2) saturate at n^2; (b) M_sum3 & M_diff2 break n^2
+   on random tensors (ranks 25 and 16 > 9) yet still saturate at linear R=4 (O(n)).
+   Field GF(101) [n=3, Koszul r_max=4]:
+      random T : M_naive= 9 (<=n^2=9), C^(2)= 9 (<=9), M_sum3=25 (>9), M_diff2=16 (>9)
+      R=1      : M_naive= 1, C^(2)= 0, M_sum3= 1 (bnd  1), M_diff2= 0 (bnd  0)
+      R=2      : M_naive= 4, C^(2)= 2, M_sum3= 8 (bnd  8), M_diff2= 4 (bnd  4)
+      R=3      : M_naive= 9, C^(2)= 6, M_sum3=21 (bnd 21), M_diff2=12 (bnd 12)
+      R=4      : M_naive= 9, C^(2)= 8, M_sum3=25 (bnd 27), M_diff2=16 (bnd 24)
+      R=5      : M_naive= 9, C^(2)= 9, M_sum3=25 (bnd 27), M_diff2=16 (bnd 27)
+   Field GF(16) [n=3, Koszul r_max=4]:
+      random T : M_naive= 9 (<=n^2=9), C^(2)= 9 (<=9), M_sum3=25 (>9), M_diff2=16 (>9)
+      R=1      : M_naive= 1, C^(2)= 0, M_sum3= 1 (bnd  1), M_diff2= 0 (bnd  0)
+      R=2      : M_naive= 4, C^(2)= 2, M_sum3= 8 (bnd  8), M_diff2= 4 (bnd  4)
+      R=3      : M_naive= 9, C^(2)= 6, M_sum3=21 (bnd 21), M_diff2=12 (bnd 12)
+      R=4      : M_naive= 9, C^(2)= 8, M_sum3=25 (bnd 27), M_diff2=16 (bnd 24)
+      R=5      : M_naive= 9, C^(2)= 9, M_sum3=25 (bnd 27), M_diff2=16 (bnd 27)
+
+   Additional compound-slice check at n=4 (dim=24, n^2=16, Koszul r_max=5):
+      GF(101): random=16 (<=n^2=16) | R=3:6, R=4:12, R=5:14, R=6:16
+      GF( 16): random=16 (<=n^2=16) | R=3:6, R=4:12, R=5:14, R=6:16
+
+3. Optimistic-oracle Support Minors barrier on linearized degree-2 flattening F^(2)(T(x))
+   (Assumes hypothetical M=n^3, target r=R^2 < n^3; real degree-2 flattenings are weaker)
+  q  n  R   m   K |       mat r=R^2 corank |   K_lin delta_b1 b1_ok SM(b<=6) deg_x | Ker_bits
+---------------------------------------------------------------------------------------------
+ 16  8 16 360 152 |   512x512   256    256 |   11780   5913.5 False None       514 |    608.0
+ 16  8 16 392 120 |   512x512   256    256 |    7380   3704.9 False None       514 |    480.0
+251  8 16 360 152 |   512x512   256    256 |   11780   5913.5 False None       514 |   1211.7
+ 16  9 18 459 270 |   729x729   324    405 |   36855  16431.0 False None       650 |   1080.0
+251  9 18 459 270 |   729x729   324    405 |   36855  16431.0 False None       650 |   2152.3
+ 16 10 20 570 430 | 1000x1000   400    600 |   93095  37331.5 False None       802 |   1720.0
+251 10 20 570 430 | 1000x1000   400    600 |   93095  37331.5 False None       802 |   3427.8
+
+   Even with degree-3 linearization at minimal v0.2 point (n=8, R=16, m=360, K=152):
+      K_lin(K=152, d=3) = C(155, 3) - 1 = 608,684 linearized variables.

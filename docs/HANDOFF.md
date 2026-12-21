@@ -63,4 +63,50 @@ CPython 3.12.16, 34 успешные проверки с T08_SOURCE и конт�
 
 Добавлены docs/T16.md, experiments/t16_cubic_dreg.py, tests/test_t16_cubic_dreg.py, results/t16_cubic_dreg.{json,txt}. Для замера нужен msolve (`pip install passagemath-msolve`, бинарник в sage_wheels/bin); базовые тесты обходятся без него, тест запуска пропускается. Команды проверки те же. Задача T15 (meet-in-the-middle) ведётся в другой ветке. Следующий шаг указан в [T16](T16.md).
 
-T17: см. [T17](T17.md); запуск t17_degree_drop требует msolve и Singular (команды в T17.md).
+## T15 · 20 декабря 2026
+
+[Оценка сложности встречи посередине и неприменимость k-tree](T15.md). Добавлены experiments/t15_meet_in_the_middle.py, tests/test_t15_meet_in_the_middle.py и results/t15_meet_in_the_middle.txt. На CPython 3.13.18 выполнены обе команды из README: 117 тестов, 0 failed, 4 skipped без T08_SOURCE, контрольный пример OK. Отдельно
+
+```sh
+python3 -m experiments.t15_meet_in_the_middle
+```
+
+Размер списка половин — размерностная оценка, точно проверенная только при n=2. Память принята равной времени. Техника представлений не оценена. Математика T13 и TRSD не менялась. Пункт 3 причин HOLD (прямая кубическая система F4/XL) измерен отдельно в T16.
+
+## T17–T19 · 20 декабря 2026 · Выход из `HOLD` → `REVISE` (v0.2)
+
+- **Что выполнено:**
+  - [T17](T17.md) (`experiments/t17_structural_algebraic_analysis.py`, `tests/test_t17_structural_algebraic_analysis.py`, `results/t17_structural_algebraic_analysis.{txt,json}`): доказана теорема гауссовой слоистой редукции $D_3=(n-1)^2 n$, получены точные замеры `Singular 4.4.1` (положительная размерность $I^h$ на бесконечности), выполнена абляция `M4_TRSD` vs `M3_blkTri` vs `M2_genTri` на `msolve 0.10.1`, показан скачок сложности при переходе $R \le n \to R > n$ и выделено чисто-кубическое окно $m \le D_3$ (открывается с $n=8, R=16$).
+  - [T18](T18.md) (`experiments/t18_representations_and_generator.py`, `tests/test_t18_representations_and_generator.py`, `results/t18_representations_and_generator.txt`): доказано сокращение ведущего показателя $S_1^e$ в BJMM-2, оценены Schroeppel–Shamir, vOW, квантовые Гровер и Ambainis, выполнен аудит генератора v0.1 в коридоре (`random.Random(2026)`, 200 испытаний на точку).
+  - [T19](T19_decision.md) (`experiments/t19_corridor_synthesis.py`, `tests/test_t19_corridor_synthesis.py`, `results/t19_corridor_synthesis.txt`): сводная таблица по всем семействам алгоритмов и размерам данных; статус `HOLD` снят, принято решение **`REVISE` → переход к спецификации модели v0.2**.
+- **Воспроизведение:** на CPython 3.12.16 выполнены обе команды из README: **150 тестов, 0 failed, 6 skipped** (4 требуют `T08_SOURCE`, 1 `MSOLVE`, 1 `SINGULAR`), `experiments.example` вернул `OK`. Отдельно с `MSOLVE` (`msolve 0.10.1`) и `SINGULAR` (`Singular 4.4.1`) пройдены **33 из 33** тестов T16–T19. Для полного прогона CAS-части T17 требуются `passagemath-msolve` и `passagemath-singular`.
+- **Математика `src/trsd.py` и T13 не менялась.** Старые фикстуры сохранены.
+- **Следующий шаг:** **T20** — спецификация модели v0.2 (чисто-кубический коридор $n \ge 8, m \le D_3$, официальная поддержка $\mathbb{F}_{16}$ отдельным модулем, XOF-генерация $A$ из 32-байтного seed), затем **T21** — замкнутый анализ блочно-трилинейного ряда Гильберта (`M3`/`M4` при $m \le D_3, R > n$). Проектирование цифровой подписи по-прежнему отложено.
+
+## T20 · 20 декабря 2026 · Спецификация и реализация TRSD v0.2
+
+- Добавлены [docs/model_v02.md](model_v02.md), `src/trsd_v02.py`, `experiments/example_v02.py`, `tests/test_trsd_v02.py` (10 тестов), открытые фикстуры `results/example_v02_gf16.json`, `results/example_v02_gf251.json` и замеры `results/t20_v02_benchmarks.txt`.
+- Поддержаны $\mathbb{F}_p$ и $\mathbb{F}_{16} = \mathbb{F}_2[x]/(x^4+x+1)$, потоковая генерация $A$ через `SHAKE-256`, валидатор чисто-кубического коридора `check_corridor_v02` ($n \ge 8, m \le D_3$) и формат открытых фикстур `TRS2`. Все 4 открытые фикстуры (включая $n=8, R=16, m=360$) независимо проверены в SageMath 10.8.17. Модель v0.1 (`src/trsd.py`, `src/fixture.py`) не изменялась.
+
+## T21 · 20 декабря 2026 · Блочно-трилинейный анализ Маколея ($m \le D_3$) и гибридный F4
+
+- Добавлены [docs/T21.md](T21.md), `experiments/t21_block_trilinear_hilbert.py`, `tests/test_t21_block_trilinear_hilbert.py` (6 проверок), `results/t21_block_trilinear_hilbert.{txt,json}`.
+- Подтверждено: в чисто-кубическом режиме $m < D_3$ и $R \ge 3$ разрыв `M3 -> M4` исчезает (0 сизигий в степенях 4 и 5), а граничные перекрёстные сизигии степени 5 ($2\binom{n-1}{2}^2 n$) существуют только при $R=2, m=D_3$. Точное ДП показало, что блочная линеаризация степени 3 в коридоре v0.2 стоит $\ge 2^{764}$ ($\mathbb{F}_{16}$) / $\ge 2^{1522}$ ($\mathbb{F}_{251}$). Рекомендация для v0.2: выбирать $m$ строго меньше $D_3$.
+
+## T22 и итоги Этапа 4 · 20 декабря 2026 · Вердикт `GO` (Этап 5)
+
+- **Что выполнено:** [T22](T22.md), [итоги Этапа 4](T22_stage4_verdict.md), `experiments/t22_higher_flattenings_and_barriers.py`, `tests/test_t22_higher_flattenings_and_barriers.py` (5 тестов), `results/t22_higher_flattenings_and_barriers.txt`, обновлены `papers/README.md`, `docs/status.md`, `README.md`.
+- **Ключевые результаты T22:**
+  - Точными замерами ранга над $\mathbb{F}_{101}$ и $\mathbb{F}_{16}$ (`seed=2026`) показано, что одноразбитийные квадратичные уплощения ($M_{\text{naive}}, C^{(2)}$) упираются в потолок $n^2$, а многоразбитийные ($M_{\text{sum3}}, M_{\text{diff2}}$) пробивают $n^2$ на случайном $T$ (ранги 25 и 16 при $n=3$), но всё равно насыщаются на линейном пороге $R = O(n)$ — согласуется с барьерами EGOW (ITCS 2018) и Kothari–Moitra–Wein (FOCS 2025, `arXiv:2411.14344v2`).
+  - На скрытом $T(x)$ в коридоре v0.2 даже оптимистичное квадратичное уплощение ($M=n^3, r=R^2$) взрывает линеаризацию до $K_{\text{lin}} = \binom{K+2}{2}-1 = 11\,780$ при $(8,16,360)$ ($608\,684$ при $d=3$), делая Support Minors невыполнимым при $b=1$ (дефицит $>14\times$–$62\times$) и прямые миноры имеющими степень $\ge 514$ в $x$.
+  - В обзоре литературы 2024–2026 (Kothari–Moitra–Wein FOCS 2025, Koiran–Oliveira 2025, Bhargava–Schulman–Sivan ICALP 2026, `arXiv:2602.15285v2`) алгоритмов, применимых к скрытому надполному ($R \ge 2n, K \ge 120$) тензору TRSD v0.2, не обнаружено (при оговорке, что отсутствие публикаций не доказывает новизны и стойкости).
+- **Реально запущенные проверки (CPython 3.12.16):**
+  - `python3 -m unittest discover -s tests -v`: **171 тест, 0 failed, 7 skipped** (4 `T08_SOURCE`, 2 `MSOLVE`, 1 `SINGULAR`).
+  - `python3 -m experiments.example`: `T = [3, 1, 0, 0, 3, 1, 2, 4]`, `y = [3, 4, 4]`, `OK`.
+  - `python3 -m experiments.example_v02`: все 6 коридорных точек (`n=8,9,10`, $\mathbb{F}_{16}/\mathbb{F}_{251}$) `valid=True`.
+  - С `MSOLVE` (`msolve 0.10.1`) и `SINGULAR` (`Singular 4.4.1`): **26 из 26** тестов T16/T17/T21/T22 пройдены за 2.93 с.
+  - Модель v0.1 (`src/trsd.py`, `src/fixture.py`, `results/example.json`) не изменялась.
+- **Открытые гипотезы и следующий шаг:** средняя стойкость не доказана; аналитическая формула ряда Гильберта `M3_blkTri` при $R \ge 3, d \ge 6$ остаётся открытой. Рекомендуемый следующий шаг: **T23** (арифметизация отношения TRSD v0.2 и оценка стоимости MPCitH / VOLEitH на `(16, 8, 16, 360)` и `(251, 8, 16, 360)`), затем **T24** (ряд Гильберта `M3_blkTri`) и **T25** (минимальный stdlib-прототип ZK-доказательства знания).
+
+
+T16b: см. [T16b](T16b.md) (разбор просадки степени, продолжение T16); запуск требует msolve и Singular, команды в T16b.md.
