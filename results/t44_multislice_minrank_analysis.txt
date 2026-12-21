@@ -1,0 +1,49 @@
+T44: Projective Hyperplane / Multi-Slice MinRank Cryptanalysis over GF(16) vs GF(251)
+==============================================================================================
+
+1. Direct verification on open corridor_n8 fixture (results/example_v02_gf16.json, mode u):
+   subsets of size 9 with rank<=7  : 60
+   subsets of size 10 with rank<=7 : 3
+   subsets of size 11 with rank<=7 : 0
+
+2. Exact Combinatorics vs Monte Carlo (random.Random(2026), 200 trials, R=2n, 1 mode):
+   q   n  R |  E_th[N<=n-1] E_mc[N<=n-1] |  E_th[N<=n-2] E_mc[N<=n-2] |  E_th[N<=n-3] | RandBg(n-2) RandBg(n-3)
+   -----------------------------------------------------------------------------------------------------------
+   16   4  8 |         0.199        0.175 |        0.0065       0.0100 |       0.00012 |    7.14e-02    6.78e-08
+   16   5 10 |         0.702        0.700 |        0.0264       0.0350 |       0.00065 |    1.14e+00    1.09e-06
+   16   6 12 |         2.492        2.255 |        0.1026       0.0960 |       0.00301 |    1.83e+01    1.74e-05
+   16   7 14 |         8.886        8.488 |        0.3905       0.4093 |       0.01290 |    2.92e+02    2.79e-04
+   16   8 16 |        31.809       29.782 |        1.4688       1.2935 |       0.05295 |    4.68e+03    4.46e-03
+   16   9 18 |       114.283      108.955 |        5.4866       5.2729 |       0.21160 |    7.48e+04    7.14e-02
+  251   4  8 |         0.001        0.000 |        0.0000       0.0000 |       0.00000 |    4.02e-03    4.03e-15
+  251   5 10 |         0.003        0.005 |        0.0000       0.0000 |       0.00000 |    1.01e+00    1.01e-12
+  251   6 12 |         0.012        0.005 |        0.0000       0.0000 |       0.00000 |    2.53e+02    2.54e-10
+  251   7 14 |         0.047        0.046 |        0.0001       0.0000 |       0.00000 |    6.35e+04    6.37e-08
+  251   8 16 |         0.178        0.183 |        0.0005       0.0000 |       0.00000 |    1.59e+07    1.60e-05
+  251   9 18 |         0.677        0.493 |        0.0020       0.0066 |       0.00000 |    4.00e+09    4.02e-03
+
+3. Spurious-Solution Barrier & Kipnis-Shamir Bilinear Parameters on T26 GF(16) Levels:
+   Level                 n  R   K  r | codim net_c | s_need | E_planted(3m)  RandBg(1m) | KS_vars KS_eqs
+   -------------------------------------------------------------------------------------------------------
+   gf16_l0_toy_n3        3  3  15  2 |     1    -1 |    inf |      143.6703    1.81e+01 |      19      3
+   gf16_l0_toy_n3        3  3  15  1 |     4    +2 |      8 |        9.1319    4.44e-03 |      19      6
+   gf16_l1_small_n4      4  8  28  3 |     1    -2 |    inf |        0.5957    2.90e+02 |      34      4
+   gf16_l1_small_n4      4  8  28  2 |     4    +1 |     28 |        0.0196    7.14e-02 |      35      8
+   gf16_l1_small_n4      4  8  28  1 |     9    +6 |      5 |        0.0004    6.78e-08 |      34     12
+   gf16_l2_small_n5      5 10  49  4 |     1    -3 |    inf |        2.1068    4.64e+03 |      57      5
+   gf16_l2_small_n5      5 10  49  3 |     4    +0 |    inf |        0.0792    1.14e+00 |      59     10
+   gf16_l2_small_n5      5 10  49  2 |     9    +5 |     10 |        0.0020    1.09e-06 |      59     15
+   gf16_l5_corridor_n8   8 16 152  7 |     1    -6 |    inf |       95.4260    1.90e+07 |     166      8
+   gf16_l5_corridor_n8   8 16 152  6 |     4    -3 |    inf |        4.4064    4.68e+03 |     171     16
+   gf16_l5_corridor_n8   8 16 152  5 |     9    +2 |     76 |        0.1588    4.46e-03 |     174     24
+
+4. Verdict for Corridor Point (GF(16), n=8, R=16, m=360, K=152):
+   - For r=7 (codim 1) and r=6 (codim 4): net_codim = (n-r)^2 - (n-1) = -6 and -3 < 0.
+     Even a uniform RANDOM 8x8x8 tensor already has ~1.90e7 slices of rank<=7 and
+     ~4.68e3 slices of rank<=6 per mode! Thus r=7 and r=6 slice equations carry ZERO
+     distinguishing power over ker(A) for ANY number of simultaneous slices.
+   - For r=5 (codim 9): net_codim = 9 - 7 = +2 > 0, so killing spurious solutions across K=152
+     requires s >= ceil(152 / 2) = 76 independent rank<=5 slices. However, a planted tensor T(W)
+     has only E[N<=5 (3 modes)] = 0.1588 slices (~85% of instances have ZERO rank<=5 slices),
+     a >478x structural slice deficit! Multi-Slice / Projective Hyperplane MinRank is
+     inapplicable at (16, 8, 16, 360) without modifying the corridor parameters.
