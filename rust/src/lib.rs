@@ -16,6 +16,17 @@ const MAX_TAU: usize = 12;
 const MAX_HID_ANC: usize = 224;
 const MAX_REVEALED: usize = 192;
 const MAX_DFS_STACK: usize = 24;
+const TAPE_WORDS: usize = 16;
+const TAPE3_BYTES: usize = 242;
+const MAIN_BYTES: usize = 224;
+const CHECK_BYTES: usize = 18;
+
+// Replace the version digit in a "TRSD-ZK2-..." label.
+fn label<const N: usize>(base: &[u8; N], version: u8) -> [u8; N] {
+    let mut out = *base;
+    out[7] = version;
+    out
+}
 
 fn shake<const N: usize>(parts: &[&[u8]]) -> [u8; N] {
     let mut state = Shake256::default();
@@ -65,20 +76,36 @@ fn table(x: u128) -> [u128; 16] {
 struct Profile {
     depths: &'static [usize],
     slots: usize,
+    /// Protocol version digit: b'2' (TZK2, ids 11-13) or b'3' (TZK3, ids 21-23).
+    version: u8,
 }
 
 impl Profile {
     fn new(id: u8) -> Option<Self> {
-        let depths: &'static [usize] = match id {
+        let (base, version) = match id {
+            11..=13 => (id, b'2'),
+            21..=23 => (id - 10, b'3'),
+            _ => return None,
+        };
+        let depths: &'static [usize] = match base {
             11 => &[11, 11, 11, 11, 11, 11, 11, 11, 10, 10, 10, 10],
             12 => &[13, 13, 13, 13, 13, 13, 13, 13, 12, 12],
-            13 => &[16; 8],
-            _ => return None,
+            _ => &[16; 8],
         };
         Some(Self {
             depths,
-            slots: if id == 11 { 107 } else { 109 },
+            slots: if base == 11 { 107 } else { 109 },
+            version,
         })
+    }
+
+    /// Bytes of one leaf tape: (L + 64 [+ 36 for TZK3]) / 2.
+    fn tape_bytes(&self) -> usize {
+        if self.version == b'3' {
+            TAPE3_BYTES
+        } else {
+            224
+        }
     }
 
     // Only the first eight repetitions have a second half.
@@ -155,7 +182,7 @@ fn reconstruct_streaming(
     corr: &[u8],
     nodes: &[u8],
     commitments: &[u8],
-    q_out: &mut [u128; 448],
+    planes: &mut [[u128; TAPE_WORDS]; 128],
 ) -> Option<[u8; 32]> {
     let salt = u128::from_be_bytes(salt_bytes.try_into().ok()?);
     let tau = p.depths.len();
@@ -228,12 +255,13 @@ fn reconstruct_streaming(
     // Incremental TCOM SHAKE-256 contexts (12 * ~208 B) and bit-planes (128 * 224 B = 28 KB).
     let mut tcom_ctx: [Shake256; MAX_TAU] = core::array::from_fn(|i| {
         let mut s = Shake256::default();
-        s.update(b"TRSD-ZK2-TCOM");
+        s.update(&label(b"TRSD-ZK2-TCOM", p.version));
         s.update(salt_bytes);
         s.update(&[i as u8]);
         s
     });
-    let mut planes = [[0u128; 14]; 128];
+    *planes = [[0u128; TAPE_WORDS]; 128];
+    let tape_blocks = (p.tape_bytes() + 15) / 16;
 
     // Two-pass iterative DFS visits leaves u = count..2*count-1 (pos = 0..count-1)
     // in strictly ascending order, so each repetition's leaf_j is visited in 0, 1, ..., 2^{k_i}-1.
@@ -314,15 +342,20 @@ fn reconstruct_streaming(
                 for c in 0..2 {
                     tcom_ctx[rep_i].update(&block(&aes, salt, 2, rep_i, leaf_j, c).to_be_bytes());
                 }
-                let tape: [u128; 14] =
-                    core::array::from_fn(|c| block(&aes, salt, 3, rep_i, leaf_j, c));
+                let tape: [u128; TAPE_WORDS] = core::array::from_fn(|c| {
+                    if c < tape_blocks {
+                        block(&aes, salt, 3, rep_i, leaf_j, c)
+                    } else {
+                        0
+                    }
+                });
                 let diff = leaf_j ^ indices[rep_i];
                 let base_plane = plane_offsets[rep_i];
                 let depth = p.depths[rep_i];
                 for b in 0..depth {
                     if (diff >> b) & 1 != 0 {
                         let plane = &mut planes[base_plane + b];
-                        for w in 0..14 {
+                        for w in 0..tape_blocks {
                             plane[w] ^= tape[w];
                         }
                     }
@@ -361,30 +394,90 @@ fn reconstruct_streaming(
             .finalize_xof()
             .read(&mut hashes[32 * i..32 * i + 32]);
     }
-    let root = shake::<32>(&[b"TRSD-ZK2-CROOT", &hashes[..32 * tau]]);
-
-    *q_out = [0u128; 448];
+    let root = shake::<32>(&[&label(b"TRSD-ZK2-CROOT", p.version), &hashes[..32 * tau]]);
+    // Apply the VOLE corrections corr_i to the planes of trees i >= 1 whose hidden bit is set.
+    let tape_bytes = p.tape_bytes();
     let mut bit = 0usize;
     for i in 0..tau {
-        let hid = indices[i];
-        let depth = p.depths[i];
-        let base_plane = plane_offsets[i];
-        for b in 0..depth {
-            let plane = &planes[base_plane + b];
-            let products = table(1u128 << bit);
-            bit += 1;
-            let apply_corr = i > 0 && ((hid >> b) & 1 != 0);
-            for (t, value) in q_out.iter_mut().enumerate() {
-                let byte = plane[t / 32].to_be_bytes()[(t / 2) % 16];
-                let mut v = ((byte >> (4 * (t % 2))) & 15) as usize;
-                if apply_corr {
-                    v ^= nibble(corr, (i - 1) * 448 + t);
+        for b in 0..p.depths[i] {
+            if i > 0 && (indices[i] >> b) & 1 != 0 {
+                let c = &corr[(i - 1) * tape_bytes..i * tape_bytes];
+                let plane = &mut planes[bit];
+                for (w, word) in plane.iter_mut().enumerate() {
+                    let mut bytes = [0u8; 16];
+                    for k in 0..16 {
+                        if let Some(&x) = c.get(16 * w + k) {
+                            bytes[k] = x;
+                        }
+                    }
+                    *word ^= u128::from_be_bytes(bytes);
                 }
-                *value ^= products[v];
             }
+            bit += 1;
         }
     }
     Some(root)
+}
+
+// Byte `k` of a plane stored as big-endian AES words.
+fn plane_byte(plane: &[u128; TAPE_WORDS], k: usize) -> u8 {
+    plane[k / 16].to_be_bytes()[k % 16]
+}
+
+// Q[t] = sum_p emb(nibble_t(q_p)) * Z^p for the first 448 nibbles.
+fn assemble_q(planes: &[[u128; TAPE_WORDS]; 128], q_out: &mut [u128; 448]) {
+    *q_out = [0u128; 448];
+    for (bit, plane) in planes.iter().enumerate() {
+        let products = table(1u128 << bit);
+        for (t, value) in q_out.iter_mut().enumerate() {
+            let v = ((plane_byte(plane, t / 2) >> (4 * (t % 2))) & 15) as usize;
+            *value ^= products[v];
+        }
+    }
+}
+
+// TZK3 VOLE consistency check digest h_V = SHAKE256("TRSD-ZK3-HV" || V~_0 .. V~_127) with
+// V~_p = H(q_p) XOR delta_p * u~ and H(x) = M x[0..1792] XOR x[1792..1936],
+// column t of M = bytes [18t, 18t+18) of SHAKE256("TRSD-ZK3-CHI" || h1).
+fn vole_check_digest(
+    h1: &[u8],
+    planes: &[[u128; TAPE_WORDS]; 128],
+    delta: u128,
+    u_tilde: &[u8],
+) -> [u8; 32] {
+    let mut xof = {
+        let mut st = Shake256::default();
+        st.update(b"TRSD-ZK3-CHI");
+        st.update(h1);
+        st.finalize_xof()
+    };
+    let mut v = [[0u8; CHECK_BYTES]; 128];
+    let mut col = [0u8; CHECK_BYTES];
+    for t in 0..8 * MAIN_BYTES {
+        xof.read(&mut col);
+        for (p, plane) in planes.iter().enumerate() {
+            if (plane_byte(plane, t / 8) >> (t % 8)) & 1 != 0 {
+                for j in 0..CHECK_BYTES {
+                    v[p][j] ^= col[j];
+                }
+            }
+        }
+    }
+    let mut hv = Shake256::default();
+    hv.update(b"TRSD-ZK3-HV");
+    for (p, plane) in planes.iter().enumerate() {
+        let dbit = (delta >> p) & 1 != 0;
+        for j in 0..CHECK_BYTES {
+            v[p][j] ^= plane_byte(plane, MAIN_BYTES + j);
+            if dbit {
+                v[p][j] ^= u_tilde[j];
+            }
+        }
+        hv.update(&v[p]);
+    }
+    let mut out = [0u8; 32];
+    hv.finalize_xof().read(&mut out);
+    out
 }
 
 // Fold the public measurements, then evaluate the 16 trilinear terms.
@@ -425,29 +518,41 @@ fn weighted(values: &[u128]) -> u128 {
 /// Verify an original message under a caller-selected T32 profile (11, 12 or 13).
 /// The 212-byte public key is seed_A followed by packed measurements.
 pub fn verify(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
+    matches!(id, 11..=13) && verify_impl(id, b"TRSD-SIG-v1\0", pk, message, proof)
+}
+
+/// Verify a TRSD-SIG-v2 signature (TZK3 with VOLE consistency check, T47) under profile
+/// 21, 22 or 23. Same public-key format as `verify`.
+pub fn verify_v2(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
+    matches!(id, 21..=23) && verify_impl(id, b"TRSD-SIG-v2\0", pk, message, proof)
+}
+
+fn verify_impl(id: u8, sig_label: &[u8], pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
     let Some(p) = Profile::new(id) else {
         return false;
     };
+    let v3 = p.version == b'3';
     let tau = p.depths.len();
-    let node_start = 281 + 224 * (tau - 1);
+    let header = if v3 { 107 } else { 89 };
+    let d_start = header;
+    let corr_start = d_start + 192;
+    let node_start = corr_start + p.tape_bytes() * (tau - 1);
     let com_start = node_start + 16 * p.slots;
-    if pk.len() != 212
-        || proof.len() != com_start + 32 * tau
-        || &proof[..4] != b"TZK2"
-        || proof[4] != id
+    let magic: &[u8] = if v3 { b"TZK3" } else { b"TZK2" };
+    if pk.len() != 212 || proof.len() != com_start + 32 * tau || &proof[..4] != magic || proof[4] != id
     {
         return false;
     }
     let salt = &proof[5..21];
     let h2 = &proof[57..89];
-    let raw = shake::<18>(&[b"TRSD-ZK2-CHAL", h2, &proof[21..25]]);
+    let raw = shake::<18>(&[&label(b"TRSD-ZK2-CHAL", p.version), h2, &proof[21..25]]);
     if raw[17] & 15 != 0 {
         return false;
     }
     let delta = le(&raw);
-    let d = &proof[89..281];
-    let corr = &proof[281..node_start];
-    let mut q = [0u128; 448];
+    let d = &proof[d_start..corr_start];
+    let corr = &proof[corr_start..node_start];
+    let mut planes = [[0u128; TAPE_WORDS]; 128];
     let Some(root) = reconstruct_streaming(
         &p,
         delta,
@@ -455,7 +560,7 @@ pub fn verify(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
         corr,
         &proof[node_start..com_start],
         &proof[com_start..],
-        &mut q,
+        &mut planes,
     ) else {
         return false;
     };
@@ -463,9 +568,9 @@ pub fn verify(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
     let instance = shake::<32>(&[b"TRSD-ZK-INST\0\x08\0\x10\x01\x68", pk]);
     // Feed the T32 binding directly to SHAKE, without allocating a message copy.
     let h1 = shake::<32>(&[
-        b"TRSD-ZK2-H1",
+        &label(b"TRSD-ZK2-H1", p.version),
         &instance,
-        b"TRSD-SIG-v1\0",
+        sig_label,
         &[id],
         pk,
         &(message.len() as u64).to_be_bytes(),
@@ -475,6 +580,13 @@ pub fn verify(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
         corr,
         d,
     ]);
+    let check = if v3 {
+        Some(vole_check_digest(&h1, &planes, delta, &proof[89..107]))
+    } else {
+        None
+    };
+    let mut q = [0u128; 448];
+    assemble_q(&planes, &mut q);
     let products = table(delta);
     for t in 0..384 {
         q[t] ^= products[nibble(d, t)];
@@ -483,6 +595,16 @@ pub fn verify(id: u8, pk: &[u8], message: &[u8], proof: &[u8]) -> bool {
         ^ weighted(&q[384..416])
         ^ mul(weighted(&q[416..]) ^ le(&proof[25..41]), delta)
         ^ mul(le(&proof[41..57]), mul(delta, delta));
-    let expected = shake::<32>(&[b"TRSD-ZK2-H2", &h1, &a0.to_le_bytes(), &proof[25..57]]);
+    let expected = match &check {
+        Some(hv) => shake::<32>(&[
+            b"TRSD-ZK3-H2",
+            &h1,
+            &proof[89..107],
+            hv,
+            &a0.to_le_bytes(),
+            &proof[25..57],
+        ]),
+        None => shake::<32>(&[b"TRSD-ZK2-H2", &h1, &a0.to_le_bytes(), &proof[25..57]]),
+    };
     expected.as_slice() == h2
 }

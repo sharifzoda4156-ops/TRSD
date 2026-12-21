@@ -582,6 +582,19 @@ class TZK2CEngine:
         ]
         self._lib.trsd_tzk2_verify.restype = ctypes.c_int
 
+        # TZK3 entry points (T47); absent in libraries built before T47.
+        self._has_tzk3 = hasattr(self._lib, "trsd_tzk3_prove")
+        if self._has_tzk3:
+            self._lib.trsd_tzk3_prove.argtypes = [
+                ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_char_p,
+                ctypes.c_char_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_char_p,
+                ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t),
+            ]
+            self._lib.trsd_tzk3_prove.restype = ctypes.c_int
+            self._lib.trsd_tzk3_verify.argtypes = list(self._lib.trsd_tzk2_verify.argtypes)
+            self._lib.trsd_tzk3_verify.restype = ctypes.c_int
+
         flags = int(self._lib.trsd_tzk2_backend_info())
         self.has_aesni = bool(flags & 1)
         self.has_pclmul = bool(flags & 2)
@@ -816,6 +829,58 @@ class TZK2CEngine:
             len(proof),
         )
         return rc == 1
+
+    def prove3(
+        self,
+        n: int,
+        R: int,
+        m: int,
+        seed_a: bytes,
+        y: Sequence[int],
+        terms: Sequence[Sequence[Sequence[int]]],
+        message: bytes,
+        sk_prf: bytes,
+        profile: str = "tzk3-fast",
+        salt: Optional[bytes] = None,
+    ) -> bytes:
+        """TZK3 prover (T47) through the C99 library."""
+        from src.trsd_zk_v3 import TZK3_PROFILES_BY_NAME, tzk3_proof_size
+
+        if not self._has_tzk3:
+            raise NotImplementedError("C99 library lacks trsd_tzk3_prove")
+        prof = TZK3_PROFILES_BY_NAME[profile]
+        if len(seed_a) != 32 or len(y) != m or len(sk_prf) != 32:
+            raise ValueError("bad seed_a, y or sk_prf length")
+        salt_bytes = os.urandom(16) if salt is None else salt
+        if len(salt_bytes) != 16:
+            raise ValueError("salt must be 16 bytes")
+        y_buf = bytes(int(v) & 0xF for v in y)
+        w_buf = bytes(_flatten_witness(terms, n, R))
+        cap = tzk3_proof_size(prof, n, R)
+        out_buf = ctypes.create_string_buffer(cap)
+        out_len = ctypes.c_size_t(0)
+        rc = self._lib.trsd_tzk3_prove(
+            int(n), int(R), int(m), seed_a, y_buf, w_buf, sk_prf, message, len(message),
+            prof.profile_id, salt_bytes, out_buf, cap, ctypes.byref(out_len),
+        )
+        if rc != 0:
+            raise RuntimeError(f"trsd_tzk3_prove failed with error code {rc}")
+        return out_buf.raw[: out_len.value]
+
+    def verify3(
+        self, n: int, R: int, m: int, seed_a: bytes, y: Sequence[int], message: bytes, proof: bytes
+    ) -> bool:
+        """TZK3 verifier (T47) through the C99 library."""
+        if not self._has_tzk3:
+            raise NotImplementedError("C99 library lacks trsd_tzk3_verify")
+        if len(seed_a) != 32 or len(y) != m:
+            return False
+        y_buf = bytes(int(v) & 0xF for v in y)
+        rc = self._lib.trsd_tzk3_verify(
+            int(n), int(R), int(m), seed_a, y_buf, message, len(message), proof, len(proof)
+        )
+        return rc == 1
+
 
 
 def load_tzk2_c_engine(lib_path: Optional[str] = None) -> Optional[TZK2CEngine]:

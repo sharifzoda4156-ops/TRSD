@@ -1,9 +1,9 @@
 name: Rust verifier
 on:
   push:
-    paths: ['rust/**', 'results/t34_vectors.json', 'src/trsd_zk_v2.py', 'src/trsd_signature.py', 'c_accel/trsd_tzk2.c', '.github/workflows/rust.yml']
+    paths: ['rust/**', 'results/t34_vectors.json', 'results/t47_vectors.json', 'src/trsd_zk_v2.py', 'src/trsd_zk_v3.py', 'src/trsd_signature.py', 'c_accel/trsd_tzk2.c', '.github/workflows/rust.yml']
   pull_request:
-    paths: ['rust/**', 'results/t34_vectors.json', 'src/trsd_zk_v2.py', 'src/trsd_signature.py', 'c_accel/trsd_tzk2.c', '.github/workflows/rust.yml']
+    paths: ['rust/**', 'results/t34_vectors.json', 'results/t47_vectors.json', 'src/trsd_zk_v2.py', 'src/trsd_zk_v3.py', 'src/trsd_signature.py', 'c_accel/trsd_tzk2.c', '.github/workflows/rust.yml']
   workflow_dispatch:
 permissions:
   contents: read

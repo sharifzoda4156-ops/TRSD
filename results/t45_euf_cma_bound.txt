@@ -6,3 +6,10 @@ fast,40,30,0.0,-1.7,-3.3,34.8
 fast,64,64,0.0,74.1,132.7,170.8
 max log2 qH (qS=2^20, qA=qH): 21
 max log2 qH (qS=2^32, qA=qH): 21
+# T47: tzk3-fast (VOLE check, sk_prf root seed, p_H2 = 2^-256)
+tzk3-fast,20,30,0.0,-37.9,-1.2,34.8
+tzk3-fast,20,20,-5.2,-57.9,-41.2,-5.2
+tzk3-fast,32,30,0.0,-25.9,-1.2,34.8
+tzk3-fast,64,64,0.0,74.1,134.8,170.8
+max log2 qH tzk3 (qS=2^20, qA=qH): 21
+max log2 qH tzk3 (qS=2^64, qA=qH): 21

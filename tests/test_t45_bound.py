@@ -17,5 +17,14 @@ class T45BoundTests(unittest.TestCase):
         self.assertEqual(max_log_qH(log_qS=20.0), 21)
 
 
+    def test_t47_tzk3_removes_sqrt_rho_term_but_dfm20_still_dominates(self):
+        kw = dict(log_qS=20, log_qH=30, log_qA=30)
+        old = bound(Params(**kw))
+        new = bound(Params(profile="tzk3-fast", log_p_H2=-256.0, **kw))
+        self.assertNotIn("O2H_root_sqrt_rho", new["terms"])
+        self.assertLess(new["log_deltaS"], old["log_deltaS"] - 20)
+        self.assertEqual(max_log_qH(profile="tzk3-fast", log_qS=20.0, log_p_H2=-256.0), 21)
+
+
 if __name__ == "__main__":
     unittest.main()
