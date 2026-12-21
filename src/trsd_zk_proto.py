@@ -172,12 +172,23 @@ class ZKProfile:
         return sum(self.depths)
 
 
-# Both profiles have sum(depths) = 128 and w_grind = 2 bits to strictly compensate
-# the degree-3 root bound factor (3 / 2^130 < 2^-128).
+# Profiles with strict degree-3 soundness (total_tree_bits + w_grind - log2(3) > 128):
+# - fast:    16 * 8  = 128 bits + 2 grind bits = 130 bits (~6.2 KB at n=8, R=16)
+# - small:   10 * 12 + 8 = 128 bits + 2 grind bits = 130 bits (~4.95 KB)
+# - compact: 10 * 12 = 120 bits + 10 grind bits = 130 bits (~4.57 KB; grinding touches only CHAL hash)
 PROFILE_FAST = ZKProfile(profile_id=1, name="fast", depths=(8,) * 16, w_grind=2)
 PROFILE_SMALL = ZKProfile(profile_id=2, name="small", depths=(12,) * 10 + (8,), w_grind=2)
-PROFILES_BY_NAME: Dict[str, ZKProfile] = {"fast": PROFILE_FAST, "small": PROFILE_SMALL}
-PROFILES_BY_ID: Dict[int, ZKProfile] = {1: PROFILE_FAST, 2: PROFILE_SMALL}
+PROFILE_COMPACT = ZKProfile(profile_id=3, name="compact", depths=(12,) * 10, w_grind=10)
+PROFILES_BY_NAME: Dict[str, ZKProfile] = {
+    "fast": PROFILE_FAST,
+    "small": PROFILE_SMALL,
+    "compact": PROFILE_COMPACT,
+}
+PROFILES_BY_ID: Dict[int, ZKProfile] = {
+    1: PROFILE_FAST,
+    2: PROFILE_SMALL,
+    3: PROFILE_COMPACT,
+}
 
 PROOF_MAGIC = b"TZK1"
 # magic(4) + profile_id(1) + salt(16) + ctr(4) + h1(32) + A1_tilde(16) + A2_tilde(16) + h2(32) = 121 B
@@ -445,12 +456,11 @@ def _prover_degree3_coeffs(
 
 def _assemble_ext_vector(bit_planes: Sequence[int], count: int) -> List[int]:
     """
-    Given 128 packed nibble-vectors `bit_planes[0..127]` (each an int of 4*count bits),
-    assemble `out[t] = XOR_{p=0}^{127} SHIFT_EMB[p][nibble(bit_planes[p], t)]` in GF(2^128).
+    Given `B <= 128` packed nibble-vectors `bit_planes[0..B-1]` (each an int of 4*count bits),
+    assemble `out[t] = XOR_{p=0}^{B-1} SHIFT_EMB[p][nibble(bit_planes[p], t)]` in GF(2^128).
     """
     out = [0] * count
-    for p in range(128):
-        plane = bit_planes[p]
+    for p, plane in enumerate(bit_planes):
         if plane == 0:
             continue
         tbl = SHIFT_EMB[p]
@@ -462,15 +472,18 @@ def _assemble_ext_vector(bit_planes: Sequence[int], count: int) -> List[int]:
 
 
 def _derive_delta_with_grind(h2: bytes, profile: ZKProfile) -> Tuple[int, int, Tuple[int, ...]]:
-    """Grind 32-bit counter `ctr` until top `w_grind` bits of challenge digest are zero."""
+    """
+    Grind 32-bit counter `ctr` over ONLY the lightweight final Fiat-Shamir hash
+    `SHAKE256("TRSD-ZK-CHAL" || h2 || ctr)` until `w_grind` check bits are zero.
+    """
     w = profile.w_grind
     mask = ((1 << w) - 1) if w > 0 else 0
+    delta_mask = (1 << profile.total_tree_bits) - 1
     ctr = 0
     while True:
         raw = hashlib.shake_256(b"TRSD-ZK-CHAL" + h2 + ctr.to_bytes(4, "big")).digest(18)
         if w == 0 or (int.from_bytes(raw[16:18], "big") & mask) == 0:
-            delta_int = int.from_bytes(raw[:16], "little")
-            # Split delta_int into per-tree indices Delta_0..Delta_{tau-1}
+            delta_int = int.from_bytes(raw[:16], "little") & delta_mask
             indices = []
             bit_off = 0
             for k in profile.depths:
@@ -487,13 +500,166 @@ def _check_delta_from_ctr(
     w = profile.w_grind
     if w > 0 and (int.from_bytes(raw[16:18], "big") & ((1 << w) - 1)) != 0:
         return None
-    delta_int = int.from_bytes(raw[:16], "little")
+    delta_mask = (1 << profile.total_tree_bits) - 1
+    delta_int = int.from_bytes(raw[:16], "little") & delta_mask
     indices = []
     bit_off = 0
     for k in profile.depths:
         indices.append((delta_int >> bit_off) & ((1 << k) - 1))
         bit_off += k
     return delta_int, tuple(indices)
+
+
+# --------------------------------------------------------------------------- #
+# 4b. Optional C99 accelerator wrapper (ctypes; transparent fallback to stdlib)
+# --------------------------------------------------------------------------- #
+
+
+class GF128CAccel:
+    """
+    Optional ctypes wrapper around `c_accel/trsd_gf128.c`.
+    Produces bit-for-bit identical outputs to the pure-Python stdlib implementation.
+    """
+
+    def __init__(self, so_path: str) -> None:
+        import ctypes
+
+        self._ctypes = ctypes
+        lib = ctypes.CDLL(so_path)
+        u64_p = ctypes.POINTER(ctypes.c_uint64)
+        u8_p = ctypes.POINTER(ctypes.c_uint8)
+
+        lib.trsd_gf128_backend_name.argtypes = []
+        lib.trsd_gf128_backend_name.restype = ctypes.c_char_p
+
+        lib.trsd_gf128_mul.argtypes = [
+            ctypes.c_uint64, ctypes.c_uint64,
+            ctypes.c_uint64, ctypes.c_uint64,
+            u64_p, u64_p,
+        ]
+        lib.trsd_gf128_mul.restype = None
+
+        lib.trsd_fold_public_tensor.argtypes = [
+            ctypes.c_int, ctypes.c_int,
+            u8_p, u8_p,
+            u64_p, u64_p,
+            u64_p, u64_p,
+            u64_p, u64_p,
+            u64_p, u64_p,
+        ]
+        lib.trsd_fold_public_tensor.restype = None
+
+        lib.trsd_prover_deg3_coeffs.argtypes = [
+            u64_p, u64_p,
+            ctypes.c_int, ctypes.c_int,
+            u8_p,
+            u64_p, u64_p,
+            u64_p, u64_p,
+            u64_p, u64_p,
+        ]
+        lib.trsd_prover_deg3_coeffs.restype = None
+
+        lib.trsd_verifier_fc_q.argtypes = [
+            u64_p, u64_p,
+            ctypes.c_int, ctypes.c_int,
+            u64_p, u64_p,
+            u64_p, u64_p,
+        ]
+        lib.trsd_verifier_fc_q.restype = None
+
+        self._lib = lib
+        self.backend_name: str = lib.trsd_gf128_backend_name().decode("ascii")
+        self._emb_lo = (ctypes.c_uint64 * 16)(*(x & 0xFFFFFFFFFFFFFFFF for x in GF16_TO_GF2_128))
+        self._emb_hi = (ctypes.c_uint64 * 16)(*(x >> 64 for x in GF16_TO_GF2_128))
+
+    def mul(self, a: int, b: int) -> int:
+        ct = self._ctypes
+        olo = ct.c_uint64()
+        ohi = ct.c_uint64()
+        self._lib.trsd_gf128_mul(
+            a & 0xFFFFFFFFFFFFFFFF, a >> 64,
+            b & 0xFFFFFFFFFFFFFFFF, b >> 64,
+            ct.byref(olo), ct.byref(ohi),
+        )
+        return int(olo.value) | (int(ohi.value) << 64)
+
+    def fold_public_tensor(
+        self, n: int, m: int, seed_a: bytes, y: Sequence[int], gamma: Sequence[int]
+    ) -> Tuple[List[int], int]:
+        ct = self._ctypes
+        rows = expand_matrix_a_v02(n, 16, m, seed_a)
+        n3 = n**3
+        flat_a = bytearray(m * n3)
+        for l, row in enumerate(rows):
+            flat_a[l * n3 : (l + 1) * n3] = bytes(row)
+        a_buf = (ct.c_uint8 * len(flat_a)).from_buffer(flat_a)
+        y_buf = (ct.c_uint8 * m)(*y)
+        g_lo = (ct.c_uint64 * m)(*(g & 0xFFFFFFFFFFFFFFFF for g in gamma))
+        g_hi = (ct.c_uint64 * m)(*(g >> 64 for g in gamma))
+        c_lo = (ct.c_uint64 * n3)()
+        c_hi = (ct.c_uint64 * n3)()
+        yt_lo = ct.c_uint64()
+        yt_hi = ct.c_uint64()
+        self._lib.trsd_fold_public_tensor(
+            n3, m, a_buf, y_buf, g_lo, g_hi, self._emb_lo, self._emb_hi,
+            c_lo, c_hi, ct.byref(yt_lo), ct.byref(yt_hi),
+        )
+        C = [int(c_lo[i]) | (int(c_hi[i]) << 64) for i in range(n3)]
+        y_tilde = int(yt_lo.value) | (int(yt_hi.value) << 64)
+        return C, y_tilde
+
+    def prover_deg3_coeffs(
+        self, C: Sequence[int], n: int, R: int, w_flat: Sequence[int], V_flat: Sequence[int]
+    ) -> Tuple[int, int, int]:
+        ct = self._ctypes
+        n3 = len(C)
+        L = len(w_flat)
+        c_lo = (ct.c_uint64 * n3)(*(x & 0xFFFFFFFFFFFFFFFF for x in C))
+        c_hi = (ct.c_uint64 * n3)(*(x >> 64 for x in C))
+        w_buf = (ct.c_uint8 * L)(*w_flat)
+        v_lo = (ct.c_uint64 * L)(*(x & 0xFFFFFFFFFFFFFFFF for x in V_flat))
+        v_hi = (ct.c_uint64 * L)(*(x >> 64 for x in V_flat))
+        out_lo = (ct.c_uint64 * 3)()
+        out_hi = (ct.c_uint64 * 3)()
+        self._lib.trsd_prover_deg3_coeffs(
+            c_lo, c_hi, n, R, w_buf, v_lo, v_hi, self._emb_lo, self._emb_hi, out_lo, out_hi
+        )
+        return (
+            int(out_lo[0]) | (int(out_hi[0]) << 64),
+            int(out_lo[1]) | (int(out_hi[1]) << 64),
+            int(out_lo[2]) | (int(out_hi[2]) << 64),
+        )
+
+    def verifier_fc_q(
+        self, C: Sequence[int], n: int, R: int, Q_wit: Sequence[int]
+    ) -> int:
+        ct = self._ctypes
+        n3 = len(C)
+        L = len(Q_wit)
+        c_lo = (ct.c_uint64 * n3)(*(x & 0xFFFFFFFFFFFFFFFF for x in C))
+        c_hi = (ct.c_uint64 * n3)(*(x >> 64 for x in C))
+        q_lo = (ct.c_uint64 * L)(*(x & 0xFFFFFFFFFFFFFFFF for x in Q_wit))
+        q_hi = (ct.c_uint64 * L)(*(x >> 64 for x in Q_wit))
+        out_lo = ct.c_uint64()
+        out_hi = ct.c_uint64()
+        self._lib.trsd_verifier_fc_q(
+            c_lo, c_hi, n, R, q_lo, q_hi, ct.byref(out_lo), ct.byref(out_hi)
+        )
+        return int(out_lo.value) | (int(out_hi.value) << 64)
+
+
+def load_c_accel(so_path: Optional[str] = None) -> Optional[GF128CAccel]:
+    """
+    Attempt to load the optional C99 accelerator shared library.
+    Returns None cleanly if unavailable (transparent fallback to pure Python stdlib).
+    """
+    path = so_path or os.environ.get("TRSD_ZK_ACCEL_SO")
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        return GF128CAccel(path)
+    except OSError:
+        return None
 
 
 # --------------------------------------------------------------------------- #
@@ -511,6 +677,7 @@ def prove_trsd_v02_gf16(
     message: bytes,
     profile: str = "fast",
     salt: Optional[bytes] = None,
+    accel: Optional[GF128CAccel] = None,
 ) -> bytes:
     """
     Generate a non-interactive Direct Degree-3 VOLEitH proof of knowledge for a TRSD v0.2
@@ -595,7 +762,10 @@ def prove_trsd_v02_gf16(
     gamma = _derive_gamma(h1, m)
 
     # Fold public matrix A into C in GF(2^128)^{n^3}
-    C, _ = _fold_public_tensor(n, m, seed_a, y, gamma)
+    if accel is not None:
+        C, _ = accel.fold_public_tensor(n, m, seed_a, y, gamma)
+    else:
+        C, _ = _fold_public_tensor(n, m, seed_a, y, gamma)
 
     # Assemble V_flat (length L_ext) in GF(2^128)
     V_ext = _assemble_ext_vector(v_planes, L_ext)
@@ -614,7 +784,10 @@ def prove_trsd_v02_gf16(
         v_star1 ^= _gf2_128_mul_z_pow(V_ext[L + 32 + s], s)
 
     # Compute blinded degree 0, 1, 2 QuickSilver coefficients
-    A0, A1, A2 = _prover_degree3_coeffs(C, n, R, w_flat, V_wit)
+    if accel is not None:
+        A0, A1, A2 = accel.prover_deg3_coeffs(C, n, R, w_flat, V_wit)
+    else:
+        A0, A1, A2 = _prover_degree3_coeffs(C, n, R, w_flat, V_wit)
     A0_tilde = A0 ^ v_star0
     A1_tilde = A1 ^ u_star0 ^ v_star1
     A2_tilde = A2 ^ u_star1
@@ -693,6 +866,7 @@ def verify_trsd_v02_gf16(
     y: Sequence[int],
     message: bytes,
     proof: bytes,
+    accel: Optional[GF128CAccel] = None,
 ) -> bool:
     """
     Verify a Direct Degree-3 VOLEitH NIZK proof for TRSD v0.2 over GF(16).
@@ -787,7 +961,10 @@ def verify_trsd_v02_gf16(
 
     # 4. Recompute gamma, folded tensor C, and y_tilde
     gamma = _derive_gamma(h1, m)
-    C, y_tilde = _fold_public_tensor(n, m, seed_a, y, gamma)
+    if accel is not None:
+        C, y_tilde = accel.fold_public_tensor(n, m, seed_a, y, gamma)
+    else:
+        C, y_tilde = _fold_public_tensor(n, m, seed_a, y, gamma)
 
     # 5. Assemble Q_ext = V_ext ^ u^(0) * Delta, then shift witness slots by d * Delta
     Q_ext = _assemble_ext_vector(q_planes, L_ext)
@@ -803,12 +980,15 @@ def verify_trsd_v02_gf16(
         Q_star1 ^= _gf2_128_mul_z_pow(Q_ext[L + 32 + s], s)
 
     # 6. Evaluate single trilinear form F_C(Q_wit) and recover A^_0
-    fc_q = 0
-    for a in range(R):
-        off = a * 3 * n
-        fc_q ^= _eval_trilinear_ext(
-            C, n, Q_wit[off : off + n], Q_wit[off + n : off + 2 * n], Q_wit[off + 2 * n : off + 3 * n]
-        )
+    if accel is not None:
+        fc_q = accel.verifier_fc_q(C, n, R, Q_wit)
+    else:
+        fc_q = 0
+        for a in range(R):
+            off = a * 3 * n
+            fc_q ^= _eval_trilinear_ext(
+                C, n, Q_wit[off : off + n], Q_wit[off + n : off + 2 * n], Q_wit[off + 2 * n : off + 3 * n]
+            )
 
     delta2 = gf2_128_mul(delta_int, delta_int)
     delta3 = gf2_128_mul(delta2, delta_int)

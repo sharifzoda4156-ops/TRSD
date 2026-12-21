@@ -139,6 +139,12 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
 - Добавлены [docs/T26.md](T26.md), `experiments/t26_challenge_ladder.py`, `tests/test_t26_challenge_ladder.py` (3 проверки), 9 слепых вызовов + `manifest.json` в `results/t26_challenges/` и лог `results/t26_challenge_ladder.txt`.
 - Все 9 вызовов ($n=3..9$ над $\mathbb{F}_{16}$ и $n=8,9$ над $\mathbb{F}_{251}$) созданы с nothing-up-my-sleeve `seed_a_hex` и одноразовыми свидетелями из `os.urandom` (отброшены в памяти). Ко всем 7 $\mathbb{F}_{16}$-вызовам приложены и проверены реальные NIZK-доказательства `TZK1` существования свидетеля.
 
+## T27 · 20 декабря 2026 · Аудит `TZK1`, профиль `compact` и C99-ускоритель
+
+- Добавлены [docs/T27.md](T27.md), `c_accel/trsd_gf128.c`, `experiments/t27_zk_audit_and_accel.py`, `tests/test_t27_zk_audit_and_accel.py` (5 проверок), `results/t27_zk_audit_and_accel.txt`; в `src/trsd_zk_proto.py` добавлены профиль `compact` (`4 569 Б` на `(16,8,16,360)`, изолированный grinding `2.87 мс`) и опциональная `ctypes`-обёртка `GF128CAccel` (с откатом на чистый Python stdlib).
+- Подтверждена бит-в-бит идентичность `python-stdlib == c99-portable == c99-pclmulqdq` на всех 3 профилях; ускорение `fast` до `70.4 мс` (`prove`) / `68.9 мс` (`verify`). Все 12 тестов T25–T27 пройдены; модели v0.1/v0.2 не изменялись.
+
+
 
 
 

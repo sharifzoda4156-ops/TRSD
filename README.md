@@ -79,3 +79,5 @@ OK
 [Итоги Этапа 5 (T23–T25)](docs/T25_stage5_summary.md)
 
 [T26 · открытая лестница слепых challenge-экземпляров TRSD v0.2 (`TZK1`)](docs/T26.md)
+
+[T27 · аудит soundness/ZK прототипа `TZK1`, профиль `compact` и C99-ускоритель](docs/T27.md)
