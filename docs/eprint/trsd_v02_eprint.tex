@@ -47,6 +47,7 @@ Direct Degree-3 One-Tree VOLEitH Proofs, and a Research Signature Prototype}}
 
 \date{December 21, 2026}
 
+\emergencystretch=3em
 \begin{document}
 
 \maketitle
@@ -56,15 +57,15 @@ We present a self-contained study of \emph{Tensor Rank Syndrome Decoding} (\TRSD
 
 First, we prove a \emph{Gaussian Layered Reduction} theorem showing that under scaling calibration $u_{a,0} = v_{a,0} = 1$, the $n^3$ tensor coordinates stratify into $D_3 = (n-1)^2 n$ cubic, $D_2 = 2(n-1)n$ quadratic, and $D_1 = n$ linear coordinates. Whenever $m > D_3$, Gaussian elimination on $A$ extracts $m_2 = \min(m - D_3, D_2)$ pure quadratic equations, closing naive small-$n$ parameters such as $(n=7, R=14)$. This motivates the \emph{pure-cubic corridor} of \TRSD{}~v0.2: $n \ge 8$, $2n \le R < n^2/3$, $\dof = R(3n-2) \le m < D_3$, with reference point $(\Fsixteen, n=8, R=16, m=360)$ yielding a $212$-byte public key and $192$-byte raw witness.
 
-Second, we summarize algebraic, rank-based, combinatorial, and quantum cryptanalysis of the corridor, combining symbolic computations (\texttt{msolve}~0.10.1, \texttt{Singular}~4.4.1) with exact structural proofs: Koszul--Young and degree-2 nonlinear flattening barriers (with $K_{\mathrm{lin}} = 11\,780$ on hidden $T(x)$), exact $S_1^e$ cancellation in BJMM-2 representation search ($\ge 2^{509.5}$), a closed-form factored Macaulay column count $C_{\mathrm{blkTri}}(n,R;a,b,c)$, and exact cross-block syzygy theorems on the boundary $m = D_3$ ($R \in \{2,3\}$) that vanish for $m < D_3$ and $R \ge 4$.
+Second, we summarize algebraic, rank-based, combinatorial, and quantum cryptanalysis of the corridor, combining symbolic computations (\texttt{msolve}~0.10.1, \texttt{Singular}~4.4.1) with exact structural proofs: Koszul--Young and degree-2 nonlinear flattening barriers (with $K_{\mathrm{lin}} = 11\,780$ on hidden $T(x)$), exact $S_1^e$ cancellation in BJMM-2 representation search ($\ge 2^{509.5}$), a closed-form factored Macaulay column count $C_{\mathrm{blkTri}}(n,R;a,b,c)$, and exact cross-block syzygy theorems on the boundary $m = D_3$ ($R \in \{2,3\}$) that vanish for $m < D_3$ and $R \ge 4$. We stress that this list rules out specific attack families only: we give \emph{no} concrete bit-security estimate for the reference parameters, because the dominant risk, direct Gr\"obner/XL-type solving of the full cubic system at $(n,R,m) = (8,16,360)$, was \emph{not evaluated} (Section~\ref{sec:cryptanalysis-gap}).
 
-Third, we design and implement \TZKtwo{}, a direct degree-3 VOLE-in-the-Head NIZK protocol over $\Fsixteen \hookrightarrow \Fext$ using an interleaved One-Tree Batch All-but-One Vector Commitment (BAVC) instantiated with domain-separated \texttt{AES-128-CTR/MMO} and \texttt{SHAKE-256}. Across all three parameter profiles, \TZKtwo{} achieves $\mathrm{ROM}_\Delta = 130.42$ bits and conservative $\mathrm{QROM}_\Delta = 128.42$ bits of soundness with proof sizes $3\,849$--$4\,841$ bytes. On top of \TZKtwo{}, we specify the research signature interface \texttt{TRSD-SIG-v1} (\texttt{KeyGen}, \texttt{Sign}, \texttt{Verify}) and formalize its QROM EUF-CMA security experiment as a conditional reduction together with an explicit list of three remaining open proof obligations (with relation alignment closed by a constructive reduction).
+Third, we design and implement \TZKtwo{}, a direct degree-3 VOLE-in-the-Head NIZK protocol over $\Fsixteen \hookrightarrow \Fext$ using an interleaved One-Tree Batch All-but-One Vector Commitment (BAVC) instantiated with domain-separated \texttt{AES-128-CTR/MMO} and \texttt{SHAKE-256}. Across all three parameter profiles, the design-target soundness accounting gives $130.42$ (ROM) and $128.42$ (QROM) bits; these are heuristic accounting values, \emph{not} proved soundness bounds (Section~\ref{sec:tzk2}), and the proof sizes are $3\,849$--$4\,841$ bytes. On top of \TZKtwo{}, we specify the research signature interface \texttt{TRSD-SIG-v1} (\texttt{KeyGen}, \texttt{Sign}, \texttt{Verify}) and formalize its QROM EUF-CMA security experiment as a conditional reduction together with an explicit list of three remaining open proof obligations (with relation alignment closed by a constructive reduction).
 
-Fourth, we report four-way byte-for-byte known-answer test (KAT) interoperability across pure Python stdlib, portable constant-time bitsliced C99, hardware-accelerated C99 (\texttt{AES-NI}+\texttt{PCLMULQDQ}+\texttt{AVX2}), and an independent Rust verifier. Raw \TZKtwo{} timings on \texttt{tzk2-fast} reach $8.57 / 6.97$~ms (prove/verify) on Intel Xeon at 2.30~GHz with hardware acceleration, alongside cross-architecture portable C99 \texttt{Verify} benchmarks on AMD EPYC, Intel x86-64, and ARM64 runners. Finally, we compare \TRSD{}~v0.2 against NIST PQC Additional Signatures Round~2 candidates and NIST IR~8610, and publish a blind challenge ladder ($n = 3 \dots 9$) with verifiable \TZKone{} existence proofs to invite independent external cryptanalysis.
+Fourth, we report four-way byte-for-byte known-answer test (KAT) interoperability across pure Python stdlib, portable constant-time bitsliced C99, hardware-accelerated C99 (\texttt{AES-NI}+\texttt{PCLMULQDQ}+\texttt{AVX2}), and an independent Rust verifier. Raw \TZKtwo{} timings on \texttt{tzk2-fast} are $16.19 / 9.02$~ms (prove/verify) on Intel Xeon at 2.00~GHz with hardware acceleration after the low-memory streaming BAVC of Stage~T41 ($8.57 / 6.97$~ms before it, on a 2.30~GHz host), alongside cross-architecture portable C99 \texttt{Verify} benchmarks on AMD EPYC, Intel x86-64, and ARM64 runners. Finally, we compare \TRSD{}~v0.2 against NIST PQC Additional Signatures Round~2 candidates and NIST IR~8610, and publish a blind challenge ladder ($n = 3 \dots 9$) with verifiable \TZKone{} existence proofs to invite independent external cryptanalysis.
 
 \medskip
 \noindent\textbf{Research-Grade Disclaimer.}
-\emph{This manuscript documents an open academic research project and is strictly \textbf{research-grade only}. Average-case computational hardness of \TRSD{}~v0.2 is \textbf{not proven}; no independent external cryptanalysis has yet been conducted; the QROM EUF-CMA security proof for \texttt{TRSD-SIG-v1} is \textbf{incomplete} (three explicit obligations (Obligations~2--4) remain open); and our static constant-time audit plus basic timing check do \textbf{not} substitute for formal side-channel verification (\texttt{dudect}/\texttt{ctgrind}, assembly audit, masking) or production security review. Do not deploy this prototype to protect real data.}
+\emph{This manuscript documents an open academic research project and is strictly \textbf{research-grade only}. Average-case computational hardness of \TRSD{}~v0.2 is \textbf{not proven}; no independent external cryptanalysis has yet been conducted; the QROM EUF-CMA security proof for \texttt{TRSD-SIG-v1} is \textbf{incomplete} (three explicit obligations (Obligations~2--4) remain open); and our constant-time evidence (static audit, a \texttt{dudect}-style Welch test on a virtual machine, and \texttt{objdump} inspection) does \textbf{not} substitute for hardware power/EM analysis, masking, cross-compiler assembly audit, or production security review. Do not deploy this prototype to protect real data.}
 
 \medskip
 \noindent\textbf{Keywords:} Post-Quantum Cryptography $\cdot$ Tensor Rank Syndrome Decoding $\cdot$ Multilinear Algebra $\cdot$ VOLE-in-the-Head $\cdot$ One-Tree BAVC $\cdot$ Zero-Knowledge Proofs $\cdot$ Cryptanalytic Challenges
@@ -101,11 +102,11 @@ Other adjacent works differ in essential structural respects:
 Across our literature survey (Stages~T01 and T22 in the repository), we did not find an exact prior cryptographic instantiation of unstructured random linear measurements of an overcomplete ($R \ge 2n$) 3-tensor in the pure-cubic regime $m < D_3$. Nevertheless, we emphasize explicitly that \emph{the absence of prior publications proves neither novelty nor cryptographic hardness}.
 
 \subsection{Contributions and Organization}
-This preprint consolidates Stages~T01--T37 together with Stage~9 updates (T39, T43, T44) of the open-source \TRSD{} repository at release \texttt{v0.2.0}:
+This preprint consolidates Stages~T01--T37 together with Stage~9 updates (T39--T44) of the open-source \TRSD{} repository at release \texttt{v0.2.0}:
 \begin{itemize}[leftmargin=*,nosep]
   \item \textbf{Section~\ref{sec:model}:} Formal definition of \TRSD{}~v0.2, symmetries, Kruskal uniqueness failure, independent SageMath verification, and the pure-cubic corridor.
   \item \textbf{Section~\ref{sec:cryptanalysis}:} Structural cryptanalysis---Gaussian Layered Reduction, linear/nonlinear flattening barriers, projective hyperplane / multi-slice MinRank barriers, MitM/BJMM-2 exact cancellation, quantum search, and block-trilinear Macaulay/Hilbert analysis with \texttt{msolve} and \texttt{Singular}.
-  \item \textbf{Section~\ref{sec:tzk2}:} The \TZKtwo{} direct degree-3 VOLEitH proof system with interleaved One-Tree BAVC, \texttt{AES-128-CTR/MMO}, and strict $\ge 128$-bit ROM and conservative QROM soundness.
+  \item \textbf{Section~\ref{sec:tzk2}:} The \TZKtwo{} direct degree-3 VOLEitH proof system with interleaved One-Tree BAVC, \texttt{AES-128-CTR/MMO}, and a design-target soundness accounting of $130.42$ (ROM) and $128.42$ (QROM) bits, explicitly not a proved bound.
   \item \textbf{Section~\ref{sec:signature}:} The \texttt{TRSD-SIG-v1} signature contract (\texttt{KeyGen}, \texttt{Sign}, \texttt{Verify}) and QROM EUF-CMA proof framework, including the proven message-binding injectivity lemma, conditional theorem, and three remaining open proof obligations (with Obligation~1 closed by Lemma~\ref{lem:witness-pad}).
   \item \textbf{Section~\ref{sec:impl}:} Constant-time C99 design (Boyar--Peralta bitsliced AES and \texttt{AES-NI}, \texttt{PCLMULQDQ}, \texttt{AVX2}), four-way KAT interoperability including an independent Rust verifier, and reproducible single-host and cross-architecture benchmarks.
   \item \textbf{Section~\ref{sec:nist}:} Primary-source comparison with NIST PQC Additional Signatures Round~2 candidates and NIST IR~8610.
@@ -270,11 +271,16 @@ Nonlinear ($d=2$) + Support Minors & KMW25 barrier + $K_{\mathrm{lin}} = 11\,780
 Projective Hyperplane / Multi-Slice MinRank & Proven codim \& slice-deficit barrier & Inapplicable ($>478\times$ def.) & T44 \\
 Hybrid deg-3 block linearization & Exact DP over guessed vars & $\ge 780$ ($195$ vars) & T21 \\
 Block-trilinear F4/XL ($\mathsf{M3\_blkTri}$) & \textbf{Hypothesis} (tested $n \le 5, d \le 7$) & $\Delta > 0$ to $d=24$ & T17, T21, T24 \\
+Direct Gr\"obner/XL on the full system at $(8,16,360)$ & \textbf{Not evaluated} & no estimate & --- \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 Table~\ref{tab:cryptanalysis} summarizes the attack landscape on $(16, 8, 16, 360)$. The block-trilinear F4/XL row is explicitly marked as an \emph{unproven hypothesis} requiring independent external cryptanalysis.
+
+\paragraph{What Table~\ref{tab:cryptanalysis} does and does not show.}
+\label{sec:cryptanalysis-gap}
+The log$_2$ entries are costs of attacks that are either generic (kernel enumeration, MitM, Grover/Ambainis) or structurally inapplicable. They are \emph{lower bounds on weak attacks}, not an estimate of the best attack, and no value in the table should be read as a security level. In particular, the parameters satisfy $m \ge \dof$ ($360 \ge 352$), i.e.\ the public system consists of $360$ cubic equations in $352$ effective unknowns. Slightly overdetermined polynomial systems are precisely the regime in which Gr\"obner-basis and XL-type solvers tend to do best, and the claim that the block-trilinear model stays semi-regular up to the degrees needed at $n=8$ is a hypothesis tested only at $n \le 5$, $d \le 7$. We did \emph{not} run \texttt{msolve}/F4 or an XL implementation on the corridor point itself, nor on instances close to it. Consequently, the concrete bit security of $(\Fsixteen, 8, 16, 360)$ is \textbf{not estimated} in this paper, and the corridor constraints (1)--(5) should be read as necessary design filters, not as a sufficient security argument.
 
 %======================================================================
 \section{The \TZKtwo{} Direct Degree-3 VOLE-in-the-Head Proof System}
@@ -317,12 +323,15 @@ Our initial stdlib prototype \TZKone{} (\texttt{src/trsd\_zk\_proto.py}, Stages~
   \item \textbf{Backward compatibility:} The unified verifier \texttt{verify\_trsd\_v02\_gf16\_any} dispatches by $4$-byte magic (\TZKone{} vs.\ \TZKtwo{}) so all existing \TZKone{} proofs in \texttt{results/t26\_challenges/} verify unmodified, while the signature interface (Section~\ref{sec:signature}) strictly accepts \TZKtwo{} only.
 \end{enumerate}
 
-\subsection{Strict ROM and Conservative QROM Soundness}
-For all three \TZKtwo{} profiles, $B = \sum_{i=0}^{\tau-1} k_i = 128$ and $w_{\mathrm{grind}} = 4$. Accounting for the degree-3 Schwartz--Zippel factor of $3$ and conservatively halving the grinding bits against Grover search in the QROM (without taking credit for the BAVC acceptance probability $p_{\mathrm{open}}$), the single-query challenge soundness satisfies:
+\subsection{Soundness Accounting (Design Target, Not a Proof)}
+For all three \TZKtwo{} profiles, $B = \sum_{i=0}^{\tau-1} k_i = 128$ and $w_{\mathrm{grind}} = 4$. What can be stated without further analysis is limited to the algebraic checks: for a fixed VOLE correlation, the folding challenge $\gamma \in \Fext^m$ contributes an error of at most $2^{-128}$, and the degree-3 identity test in $\Delta$ contributes at most $3 \cdot 2^{-128} = 2^{-126.42}$ by Schwartz--Zippel.
+
+The values in Table~\ref{tab:tzk2-profiles} come from the design-target accounting
 \begin{align*}
-  \mathrm{ROM}_\Delta &= B + w_{\mathrm{grind}} - \log_2 3 = \mathbf{130.42\text{ bits}}, \\
-  \mathrm{QROM}_\Delta &= B + \frac{w_{\mathrm{grind}}}{2} - \log_2 3 = \mathbf{128.42\text{ bits}} \ge 128.
+  \mathrm{ROM}_\Delta &:= B + w_{\mathrm{grind}} - \log_2 3 = 130.42\text{ bits}, \\
+  \mathrm{QROM}_\Delta &:= B + \tfrac{w_{\mathrm{grind}}}{2} - \log_2 3 = 128.42\text{ bits},
 \end{align*}
+which we use to \emph{choose} parameters. They are \textbf{heuristic} and are not proved soundness bounds, for three reasons. (i)~The soundness error of VOLE-in-the-Head with unequal repetitions must be derived as a maximum over the number of repetitions $\tau_0$ in which a cheating prover guesses the verifier's share of $\Delta$; it is not in general $2^{-B}$ for $B = \sum k_i$, and we have not carried out this derivation for the schedules $(11)^8(10)^4$, $(13)^8(12)^2$, $(16)^8$ (nor is it a consequence of the FAEST analysis without checking that the transfer applies). (ii)~Crediting $w_{\mathrm{grind}}$ bits to the challenge presumes that grinding costs the adversary the full $2^{w_{\mathrm{grind}}}$ hash evaluations, combined with the acceptance condition on $T_{\mathrm{open}}$, whose probability $p_{\mathrm{open}}$ we do not credit. (iii)~Halving $w_{\mathrm{grind}}$ for the QROM is a Grover-style rule of thumb without proof, and QROM Fiat--Shamir extraction generally loses further (e.g.\ a quadratic factor in the number of random-oracle queries~\cite{DFMS19}). Accordingly, we make \emph{no} claim that $\mathrm{QROM}_\Delta \ge 128$ bits holds as a theorem. A formal per-profile soundness derivation is open work, listed in Section~\ref{sec:limitations}.
 Table~\ref{tab:tzk2-profiles} summarizes the three \TZKtwo{} profiles on $(\Fsixteen, 8, 16, 360)$.
 
 \begin{table}[t]
@@ -332,7 +341,7 @@ Table~\ref{tab:tzk2-profiles} summarizes the three \TZKtwo{} profiles on $(\Fsix
 \small
 \begin{tabular}{@{}l c c c r r r r r@{}}
 \toprule
-\textbf{Profile} & \textbf{ID} & $\tau$ & $k_i$ schedule & $T_{\mathrm{open}}$ & $L_{\mathrm{tot}}$ & $\mathrm{ROM}_\Delta$ & $\mathrm{QROM}_\Delta$ & \textbf{Proof (B)} \\
+\textbf{Profile} & \textbf{ID} & $\tau$ & $k_i$ schedule & $T_{\mathrm{open}}$ & $L_{\mathrm{tot}}$ & $\mathrm{ROM}_\Delta^{\mathrm{acc}}$ & $\mathrm{QROM}_\Delta^{\mathrm{acc}}$ & \textbf{Proof (B)} \\
 \midrule
 \texttt{tzk2-fast}    & 11 & 12 & $(11)^8,(10)^4$ & 107 & $20\,480$  & 130.42 & 128.42 & \textbf{4\,841} \\
 \texttt{tzk2-small}   & 12 & 10 & $(13)^8,(12)^2$ & 109 & $73\,728$  & 130.42 & 128.42 & \textbf{4\,361} \\
@@ -412,7 +421,7 @@ By \textbf{(S)}, $\varepsilon_0 \le \varepsilon_1 + \delta_S$. If $\varepsilon_1
 \end{proof}
 
 \begin{remark}[Soundness $\neq$ EUF-CMA]
-Standard soundness bounds acceptance of \emph{false} statements. For an honestly generated $\pk$, a valid witness already exists; hence the $128.42$-bit soundness figure of \TZKtwo{} \emph{cannot} be substituted for $\delta_S$, $\delta_E$, or an EUF-CMA security level. Lemma~\ref{lem:witness-pad} closes Obligation~1 (verified constructively in \texttt{tests/test\_t43\_relation\_reduction.py}), while instantiating \textbf{(S)} and \textbf{(E)} for \TZKtwo{} via QROM Fiat--Shamir extraction~\cite{DFMS19} and tight adaptive reprogramming~\cite{GHHM20} remains open (Obligations~2--4 in Table~\ref{tab:t33-obligations}).
+Standard soundness bounds acceptance of \emph{false} statements. For an honestly generated $\pk$, a valid witness already exists; hence the $128.42$-bit design-target accounting figure of \TZKtwo{} \emph{cannot} be substituted for $\delta_S$, $\delta_E$, or an EUF-CMA security level. Lemma~\ref{lem:witness-pad} closes Obligation~1 (verified constructively in \texttt{tests/test\_t43\_relation\_reduction.py}), while instantiating \textbf{(S)} and \textbf{(E)} for \TZKtwo{} via QROM Fiat--Shamir extraction~\cite{DFMS19} and tight adaptive reprogramming~\cite{GHHM20} remains open (Obligations~2--4 in Table~\ref{tab:t33-obligations}).
 \end{remark}
 
 \begin{table}[t]
@@ -442,7 +451,10 @@ The full \TZKtwo{} prove/verify pipeline is implemented in \texttt{c\_accel/trsd
 \begin{itemize}[leftmargin=*,nosep]
   \item \textbf{\texttt{c99-portable} (constant-time bitsliced):} Uses a $4$-block bitsliced \texttt{AES-128} implementation based on the $115$-gate Boyar--Peralta combinational S-box~\cite{BoyarPeralta10} with \emph{zero} $256$-entry S-box or T-tables, paired with branchless $64$-bit portable $\Fext$ carry-less multiplication.
   \item \textbf{\texttt{c99-aesni-pclmul} (x86-64 hardware):} Uses \texttt{AES-NI} for BAVC/VOLE, \texttt{PCLMULQDQ} for $\Fext$ multiplication, and $4$-way \texttt{AVX2} Keccak for \texttt{SHAKE-256}.
-  \item \textbf{Constant-time witness handling:} Branchless embedding \texttt{ct\_gf16\_emb}, branchless share assembly \texttt{assemble\_ext\_vector\_ct}, unconditional degree-3 folding \texttt{prover\_deg3\_coeffs\_ct}, and $64$-bit \texttt{volatile} scrubbing \texttt{ct\_memzero} on all secret buffers. Both C99 builds pass FIPS~197~\cite{FIPS197} Appendix~B/C.1 KATs and a $9/9$ static constant-time source audit. A basic $20$-salt timing check on Intel Xeon measured $8.06$~ms (dense witness) vs.\ $7.28$~ms (zero witness); as noted in Section~\ref{sec:limitations}, neither static checks nor coarse wall-clock comparisons replace formal \texttt{dudect}/\texttt{ctgrind} analysis or masking.
+  \item \textbf{Constant-time witness handling (Stages~T30, T40):} Branchless embedding \texttt{ct\_gf16\_emb}, branchless share assembly \texttt{assemble\_ext\_vector\_ct}, unconditional degree-3 folding \texttt{prover\_deg3\_coeffs\_ct}, branchless C99 \texttt{KeyGen}/\texttt{Sign} primitives (\texttt{trsd\_sig\_v1\_*}), compiler barriers on secret-dependent masks, and a stack scrub (\texttt{ct\_memzero} over a single structure holding all secret locals of \texttt{trsd\_tzk2\_prove}). The signing counter is limited to $\mathit{ctr} \le \mathtt{0xFFFFFFFF}$ (Python and C99 return $\bot$ beyond it). Both C99 builds pass FIPS~197~\cite{FIPS197} Appendix~B/C.1 KATs and a static constant-time source audit.
+  \item \textbf{Leakage evidence and its limits (Stage~T40):} A \texttt{dudect}-style Welch $t$-test (zero witness versus dense witness, $2\,000$--$10\,000$ pairs per check, \texttt{random.Random(2026)}, run on a virtual machine) gave $|t| < 4.5$ on all six checks (portable: \texttt{aes128} $0.16$, \texttt{deg3} $1.24$, \texttt{public} $0.99$; AES-NI: $2.34$, $1.83$, $0.51$), and \texttt{objdump} inspection of three routines showed few conditional jumps (2--21). This is statistical evidence on one compiler and one VM only; it does not cover power/EM leakage, other compilers or CPUs, or the Python reference implementation, which provides no constant-time or zeroization guarantee.
+  \item \textbf{Low-memory streaming BAVC (Stage~T41):} The $32$--$33$~MB tree and leaf-commitment arrays were replaced by a two-pass streaming DFS visiting leaves in increasing order with an incremental $4$-way hasher: C99 \texttt{Verify} peaks below $30$~KB of heap on \texttt{tzk2-compact}, and the \texttt{no\_std} Rust verifier (\texttt{\#![forbid(unsafe\_code)]}) uses no heap. KATs remain byte-identical.
+  \item \textbf{ARM64 (Stage~T42):} A hardware branch using ARMv8 Crypto Extensions (\texttt{AESE}/\texttt{AESMC}, \texttt{PMULL}) was added (backend flag \texttt{c99-arm64-crypto}); cross-compiled with \texttt{aarch64-linux-gnu-gcc} and run under \texttt{qemu-aarch64}, it passes FIPS~197 and the T34 KATs byte-for-byte. \emph{No native ARM64 speed measurement of this backend exists}; Table~\ref{tab:t37-bench} uses the portable backend only.
 \end{itemize}
 
 \subsection{Four-Way KAT Interoperability and Rust Verifier (Stages~T34--T36)}
@@ -465,22 +477,22 @@ All four independent implementations agree byte-for-byte on proof generation (ac
 \end{enumerate}
 Stage~T35 additionally enabled full Python + C99 replay (\texttt{TRSD\_T34\_FULL=1}) in GitHub Actions CI for pull requests and pushes to \texttt{main}.
 
-\subsection{Single-Host Multi-Backend \TZKtwo{} Benchmarks (Stage~T31)}
-Table~\ref{tab:t31-bench} reports reproducible raw \TZKtwo{} \texttt{prove}/\texttt{verify} timings (excluding the mandatory \texttt{Sign} self-verify of T32) on $(\Fsixteen, 8, 16, 360)$ collected on a single virtual core of an Intel Xeon CPU at $2.30$~GHz (CPython~3.12.16, GCC~13.3.0, deterministic salt schedule, $30 / 15 / 5$ salts for \texttt{fast}/\texttt{small}/\texttt{compact} in C99). On \texttt{tzk2-fast}, \texttt{c99-aesni-pclmul} achieves $8.57 / 6.97$~ms median ($7.20 / 6.83$~ms minimum), a $1\,267\times / 1\,538\times$ speedup over pure Python stdlib while preserving bit-exact identity.
+\subsection{Single-Host Multi-Backend \TZKtwo{} Benchmarks (Stages~T31, T41)}
+Table~\ref{tab:t31-bench} reports raw \TZKtwo{} \texttt{prove}/\texttt{verify} median timings (excluding the mandatory \texttt{Sign} self-verification of T32) on $(\Fsixteen, 8, 16, 360)$, measured after the streaming BAVC of Stage~T41 on a single virtual core of an Intel Xeon at $2.00$~GHz (CPython~3.12.16, GCC~13.3.0; $5$ repeats for AES-NI, $2$ for portable; all KATs bit-exact). The streaming rewrite traded speed for memory: on \texttt{tzk2-fast} the AES-NI backend measured $18.29 / 7.73$~ms before and $16.19 / 9.02$~ms after (prove improved, verify slowed); on \texttt{tzk2-compact} it went from $207.61 / 194.76$ to $225.19 / 233.37$~ms. The earlier Stage~T31 figures ($8.57 / 6.97$~ms for \texttt{tzk2-fast} on a $2.30$~GHz Xeon) were taken on a different host and before T40/T41; they are not comparable and are quoted here only for the pure-Python column, which T41 did not change: $10\,860 / 10\,718$, $36\,844 / 36\,598$, and $255\,792$~ms (prove) for the three profiles. Separately, Stage~T40 measured a complete \texttt{Sign} of \texttt{tzk2-fast} (including self-verification) at $19.35$~ms median ($16.22$~ms minimum) on the AES-NI backend before T41 was applied; we did not re-measure \texttt{Sign} after T41.
 
 \begin{table}[t]
 \centering
-\caption{Raw \TZKtwo{} prove/verify benchmarks on $(\Fsixteen, 8, 16, 360)$ (Stage~T31, Intel Xeon 2.30~GHz, GCC~13.3.0, CPython~3.12.16). Times in ms (prove / verify); three-way bit-exact identity verified on all profiles.}
+\caption{Raw \TZKtwo{} prove/verify medians on $(\Fsixteen, 8, 16, 360)$ after Stage~T41 (Intel Xeon 2.00~GHz, GCC~13.3.0, CPython~3.12.16). Times in ms (prove / verify); bit-exact agreement with the T34 KATs on all profiles. The pure-Python column is from Stage~T31 (Xeon 2.30~GHz).}
 \label{tab:t31-bench}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}l r r r r c@{}}
+\begin{tabular}{@{}l r r r r@{}}
 \toprule
-\textbf{Profile} & \textbf{Bytes} & \textbf{Python stdlib} & \textbf{C99 portable} & \textbf{C99 AES-NI (med; min)} & \textbf{Exact} \\
+\textbf{Profile} & \textbf{Bytes} & \textbf{Python stdlib (T31)} & \textbf{C99 portable} & \textbf{C99 AES-NI} \\
 \midrule
-\texttt{tzk2-fast}    & 4\,841 & 10\,860 / 10\,718 & 162.12 / 152.53 & \textbf{8.57 / 6.97} \;(7.20 / 6.83) & Yes \\
-\texttt{tzk2-small}   & 4\,361 & 36\,844 / 36\,598 & 541.04 / 531.38 & \textbf{25.82 / 24.25} \;(24.64 / 23.96) & Yes \\
-\texttt{tzk2-compact} & 3\,849 & 255\,792 / \emph{(C-ver)} & 3\,767.86 / 3\,738.05 & \textbf{184.42 / 166.17} \;(174.27 / 165.27) & Yes \\
+\texttt{tzk2-fast}    & 4\,841 & 10\,860 / 10\,718 & 186.29 / 158.74 & \textbf{16.19 / 9.02} \\
+\texttt{tzk2-small}   & 4\,361 & 36\,844 / 36\,598 & 618.57 / 570.01 & \textbf{37.29 / 32.82} \\
+\texttt{tzk2-compact} & 3\,849 & 255\,792 / \emph{n/a} & 4\,370.96 / 4\,073.47 & \textbf{225.19 / 233.37} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -516,7 +528,7 @@ Table~\ref{tab:nist} compares our research prototype \TRSD{}~v0.2 + \TZKtwo{} ag
 
 \begin{table}[t]
 \centering
-\caption{Category~I comparison against NIST PQC Additional Signatures Round~2 (primary specifications) and NIST IR~8610 (May 2026). Speeds for NIST candidates reflect published optimized AVX2/AES-NI x86-64 figures ($\sim$3--4~GHz); \TRSD{} speeds are single-core raw \TZKtwo{} prove/verify on Xeon 2.30~GHz (Table~\ref{tab:t31-bench}).}
+\caption{Category~I comparison against NIST PQC Additional Signatures Round~2 (primary specifications) and NIST IR~8610 (May 2026). Speeds for NIST candidates reflect published optimized AVX2/AES-NI x86-64 figures ($\sim$3--4~GHz); \TRSD{} speeds are single-core raw \TZKtwo{} prove/verify on Xeon 2.00~GHz (Table~\ref{tab:t31-bench}). The NIST timing ranges are rough order-of-magnitude values compiled from submission documents, were not re-measured by us, and are on different hardware and benchmark conditions, so the speed column supports only coarse comparison.}
 \label{tab:nist}
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}
@@ -538,17 +550,17 @@ Mirath-1a-Short / Fast & MinRank ($\Fsixteen$) & 73 & 3\,182 / 3\,728 & 3\,255 /
 ML-DSA-44 (Cat.\ II) & MLWE / MSIS & 1\,312 & 2\,420 & 3\,732 & $<$0.2 & FIPS~204 \\
 SLH-DSA-128s / f & Hash-based & 32 & 7\,856 / 17\,088 & 7\,888 / 17\,120 & $\sim$20--300 / 2--15 & FIPS~205 \\
 \midrule
-\textbf{\TRSD{}+\TZKtwo-compact} & \TRSD{} v0.2 & \textbf{212} & \textbf{3\,849} & \textbf{4\,061} & 184.4 / 166.2 & \emph{Proto.} \\
-\textbf{\TRSD{}+\TZKtwo-small}   & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,361} & \textbf{4\,573} & 25.8 / 24.3 & \emph{Proto.} \\
-\textbf{\TRSD{}+\TZKtwo-fast}    & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,841} & \textbf{5\,053} & 8.57 / 6.97 & \emph{Proto.} \\
+\textbf{\TRSD{}+\TZKtwo-compact} & \TRSD{} v0.2 & \textbf{212} & \textbf{3\,849} & \textbf{4\,061} & 225.2 / 233.4 & \emph{Proto.} \\
+\textbf{\TRSD{}+\TZKtwo-small}   & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,361} & \textbf{4\,573} & 37.3 / 32.8 & \emph{Proto.} \\
+\textbf{\TRSD{}+\TZKtwo-fast}    & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,841} & \textbf{5\,053} & 16.2 / 9.0 & \emph{Proto.} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \paragraph{Honest Assessment.}
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Competitive proof sizes and fast-profile latency:} With One-Tree BAVC and \texttt{AES-NI}, \TZKtwo{} places \TRSD{}~v0.2 squarely in the signature-size band of FAEST~v2 and SDitH~v2 at strict $\mathrm{QROM}_\Delta = 128.42$~bits: \texttt{tzk2-compact} ($3\,849$~B) is shorter than \texttt{FAEST-EM-128s} ($3\,906$~B), \texttt{FAEST-128s} ($4\,506$~B), and \texttt{SDitH2-L1-gf2-fast} ($4\,484$~B), while \texttt{tzk2-fast} ($4\,841$~B, $8.57 / 6.97$~ms on Xeon 2.30~GHz) is shorter than \texttt{FAEST-128f} ($5\,924$~B) and \texttt{FAEST-EM-128f} ($5\,060$~B). (For completeness, Round~3 updates in September 2026 further compressed FAEST~v3 \texttt{128s/f} to $4\,066 / 5\,170$~B and MQOM~v3 to $2\,492 / 3\,316$~B.)
-  \item \textbf{Objective gaps vs.\ Round~2 leaders:} \textsf{MQOM2} ($2\,820$--$3\,280$~B, $\pk = 52$--$60$~B) and \textsf{Mirath} ($2\,990$--$3\,456$~B, $\pk = 57$~B) remain $0.6$--$1.0$~KB smaller in signature size and $3$--$4\times$ smaller in public key, because the pure-cubic corridor $m \ge R(3n-2)$ forces transmitting $m = 360$ syndrome nibbles ($180$~B). Additionally, \texttt{tzk2-compact} is significantly slower ($184.4$~ms) due to $524\,288$ BAVC leaves at $\tau = 8$.
+  \item \textbf{Proof sizes comparable to the FAEST/SDitH range, with caveats:} \texttt{tzk2-compact} ($3\,849$~B) is shorter than \texttt{FAEST-EM-128s} ($3\,906$~B), \texttt{FAEST-128s} ($4\,506$~B), and \texttt{SDitH2-L1-gf2-f} ($4\,484$~B), and \texttt{tzk2-fast} ($4\,841$~B) is shorter than \texttt{FAEST-128f} ($5\,924$~B) and \texttt{FAEST-EM-128f} ($5\,060$~B). This compares signature size only. Those schemes are compared at their claimed security levels, whereas for \TRSD{} no concrete security level has been established (Section~\ref{sec:cryptanalysis-gap}), and the public key ($212$~B) is $3$--$7\times$ larger. The timing comparison is not like-for-like (different hardware, unverified ranges). (For completeness, Round~3 updates in September 2026 further compressed FAEST~v3 \texttt{128s/f} to $4\,066 / 5\,170$~B and MQOM~v3 to $2\,492 / 3\,316$~B.)
+  \item \textbf{Objective gaps vs.\ Round~2 leaders:} \textsf{MQOM2} ($2\,820$--$3\,280$~B, $\pk = 52$--$60$~B) and \textsf{Mirath} ($2\,990$--$3\,456$~B, $\pk = 57$~B) remain $0.6$--$1.0$~KB smaller in signature size and $3$--$4\times$ smaller in public key, because the pure-cubic corridor $m \ge R(3n-2)$ forces transmitting $m = 360$ syndrome nibbles ($180$~B). Additionally, \texttt{tzk2-compact} is significantly slower ($225.2 / 233.4$~ms prove/verify) due to $524\,288$ BAVC leaves at $\tau = 8$.
   \item \textbf{Assumption maturity lesson from NIST IR~8610:} In May 2026, NIST declined to advance even mature MinRank (\textsf{Mirath}) and PKP (\textsf{PERK}) schemes in the crowded MPCitH/VOLEitH class, advancing only AES (\textsf{FAEST}), MQ (\textsf{MQOM}), and classic SD (\textsf{SDitH}). Consequently, the decisive bottleneck for \TRSD{}~v0.2 is \emph{not} proof engineering, but sustained independent cryptanalysis of the underlying tensor assumption.
 \end{enumerate}
 
@@ -564,27 +576,29 @@ To invite independent external cryptanalysis without relying on author-side asse
   \item \textbf{Ephemeral blind witnesses:} Every secret witness $W$ was sampled directly from \texttt{os.urandom} and immediately discarded from memory; no witness or witness seed is logged or committed anywhere in the repository.
   \item \textbf{Verifiable existence proofs:} Every $\Fsixteen$ challenge ($n = 3 \dots 9$) bundles a verified \TZKone{} NIZK proof ($3\,385$--$7\,049$~B) attesting that a valid witness exists.
   \item \textbf{Strict problem separation:} The public solution verifier (\texttt{verify\_challenge\_solution}) independently evaluates \texttt{witness\_valid} (Any-Witness Search) and \texttt{matches\_planted\_tensor} against the committed \texttt{SHA3-256} digest of $\vecop(T(W))$ (Tensor Recovery).
+  \item \textbf{Regime of each level:} Tensor Recovery is meaningful only where $m \ge \dof = R(3n-2)$, which holds for the corridor levels ($n \ge 8$) but \emph{not} for levels $\mathtt{l0}$--$\mathtt{l4}$ (Table~\ref{tab:challenges}, column ``$m$ vs.\ $\dof$''). There $m < \dof$, so the system is underdetermined, many witnesses and tensors are expected, and only Any-Witness Search is a well-posed task; matching the planted tensor is not expected to be possible. These levels are scaled-down toys, not scaled instances of the corridor.
 \end{itemize}
 
 \begin{table}[t]
 \centering
 \caption{Public blind challenge ladder in \texttt{results/t26\_challenges/} (Stage~T26). All $7$ $\Fsixteen$ instances include verified \TZKone{} existence proofs; all $9$ witnesses were sampled from \texttt{os.urandom} and discarded.}
 \label{tab:challenges}
-\small
-\begin{tabular}{@{}l r r r r r r r c r@{}}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l r r r r r r r c r c r@{}}
 \toprule
-\textbf{Level ID} & $q$ & $n$ & $R$ & $m$ & $D_3$ & $K$ & $K\log_2 q$ & \textbf{Corridor} & \textbf{\TZKone{} (B)} \\
+\textbf{Level ID} & $q$ & $n$ & $R$ & $m$ & $D_3$ & $K$ & $K\log_2 q$ & \textbf{Corridor} & $\dof$ & \textbf{$m$ vs.\ $\dof$} & \textbf{\TZKone{} (B)} \\
 \midrule
-\texttt{gf16\_l0\_toy\_n3}      &  16 & 3 &  3 &  12 &  12 &  15 &    60.0 & No  & 3\,385 \\
-\texttt{gf16\_l1\_small\_n4}    &  16 & 4 &  8 &  36 &  36 &  28 &   112.0 & No  & 3\,929 \\
-\texttt{gf16\_l2\_small\_n5}    &  16 & 5 & 10 &  76 &  80 &  49 &   196.0 & No  & 4\,361 \\
-\texttt{gf16\_l3\_mid\_n6}      &  16 & 6 & 12 & 144 & 150 &  72 &   288.0 & No  & 4\,889 \\
-\texttt{gf16\_l4\_mid\_n7}      &  16 & 7 & 14 & 244 & 252 &  99 &   396.0 & No  & 5\,513 \\
-\texttt{gf16\_l5\_corridor\_n8} &  16 & 8 & 16 & 360 & 392 & 152 &   608.0 & Yes & 6\,233 \\
-\texttt{gf16\_l6\_corridor\_n9} &  16 & 9 & 18 & 459 & 576 & 270 & 1\,080.0 & Yes & 7\,049 \\
+\texttt{gf16\_l0\_toy\_n3}      &  16 & 3 &  3 &  12 &  12 &  15 &    60.0 & No  & 21 & $<$ (under) & 3\,385 \\
+\texttt{gf16\_l1\_small\_n4}    &  16 & 4 &  8 &  36 &  36 &  28 &   112.0 & No  & 80 & $<$ (under) & 3\,929 \\
+\texttt{gf16\_l2\_small\_n5}    &  16 & 5 & 10 &  76 &  80 &  49 &   196.0 & No  & 130 & $<$ (under) & 4\,361 \\
+\texttt{gf16\_l3\_mid\_n6}      &  16 & 6 & 12 & 144 & 150 &  72 &   288.0 & No  & 192 & $<$ (under) & 4\,889 \\
+\texttt{gf16\_l4\_mid\_n7}      &  16 & 7 & 14 & 244 & 252 &  99 &   396.0 & No  & 266 & $<$ (under) & 5\,513 \\
+\texttt{gf16\_l5\_corridor\_n8} &  16 & 8 & 16 & 360 & 392 & 152 &   608.0 & Yes & 352 & $\ge$ & 6\,233 \\
+\texttt{gf16\_l6\_corridor\_n9} &  16 & 9 & 18 & 459 & 576 & 270 & 1\,080.0 & Yes & 450 & $\ge$ & 7\,049 \\
 \midrule
-\texttt{gf251\_l5\_corridor\_n8} & 251 & 8 & 16 & 360 & 392 & 152 & 1\,211.7 & Yes & --- \\
-\texttt{gf251\_l6\_corridor\_n9} & 251 & 9 & 18 & 459 & 576 & 270 & 2\,152.3 & Yes & --- \\
+\texttt{gf251\_l5\_corridor\_n8} & 251 & 8 & 16 & 360 & 392 & 152 & 1\,211.7 & Yes & 352 & $\ge$ & --- \\
+\texttt{gf251\_l6\_corridor\_n9} & 251 & 9 & 18 & 459 & 576 & 270 & 2\,152.3 & Yes & 450 & $\ge$ & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -597,10 +611,10 @@ To invite independent external cryptanalysis without relying on author-side asse
 \subsection{Explicit Research-Grade Limitations}
 To prevent misinterpretation of our engineering results as production readiness, we record four binding limitations:
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Unproven average-case hardness:} While Theorem~\ref{thm:layered}--\ref{thm:syzygies}, the exact BJMM-2 cancellation, and flattening barriers rule out several direct attacks, the average-case hardness of \TRSD{}~v0.2 in the corridor $(8, 16, 360)$ is \emph{not proven}, and the block-trilinear semi-regularity model $\mathsf{M3\_blkTri}$ has only been tested at $n \le 5, d \le 7$.
+  \item \textbf{Unproven average-case hardness and no security estimate:} While Theorems~\ref{thm:layered}--\ref{thm:syzygies}, the exact BJMM-2 cancellation, and flattening barriers rule out several direct attacks, the average-case hardness of \TRSD{}~v0.2 in the corridor $(8, 16, 360)$ is \emph{not proven}, and we provide \emph{no} concrete bit-security estimate for it: direct Gr\"obner/XL-type solving of the full system at this size was not run, and the block-trilinear semi-regularity model $\mathsf{M3\_blkTri}$ has only been tested at $n \le 5, d \le 7$.
   \item \textbf{No independent external cryptanalysis yet:} All cryptanalytic experiments reported here were conducted by the project team. External cryptanalysis of the blind ladder in Table~\ref{tab:challenges} (especially \texttt{n=3..7} and \texttt{corridor\_n8}) is an essential prerequisite before any cryptographic confidence can be claimed.
-  \item \textbf{Incomplete QROM EUF-CMA proof:} Theorem~\ref{thm:euf-cma} is conditional on hypotheses \textbf{(S)} and \textbf{(E)}. Obligations~2--4 in Table~\ref{tab:t33-obligations} remain open (Obligation~1 is closed by Lemma~\ref{lem:witness-pad}); \TZKtwo{}'s $128.42$-bit QROM soundness is not an EUF-CMA security bound.
-  \item \textbf{Side-channel and implementation maturity:} Our static constant-time audit ($9/9$ PASS) and coarse $20$-salt timing check on \path{c_accel/trsd_tzk2.c} do \emph{not} replace formal statistical leakage testing (\texttt{dudect}, \texttt{valgrind}/\texttt{ctgrind}), compiled assembly inspection across compilers, power/EM masking, or an independent production security audit. Moreover, the Python implementation is purely a reference prototype and provides no constant-time or memory-zeroization guarantees.
+  \item \textbf{Incomplete QROM EUF-CMA proof and heuristic soundness accounting:} Theorem~\ref{thm:euf-cma} is conditional on hypotheses \textbf{(S)} and \textbf{(E)}. Obligations~2--4 in Table~\ref{tab:t33-obligations} remain open (Obligation~1 is closed by Lemma~\ref{lem:witness-pad}). The $130.42/128.42$-bit figures for \TZKtwo{} are design-target accounting, not proved soundness bounds (Section~\ref{sec:tzk2}), and are not an EUF-CMA security bound.
+  \item \textbf{Side-channel and implementation maturity:} Our evidence is a static constant-time audit, a \texttt{dudect}-style Welch test on one virtual machine ($|t| < 4.5$ on six checks, Stage~T40), and \texttt{objdump} inspection of three routines. This does \emph{not} replace testing on bare metal and across compilers/CPUs, \texttt{valgrind}/\texttt{ctgrind}, power/EM analysis and masking, or an independent production security audit. Moreover, the Python implementation is purely a reference prototype and provides no constant-time or memory-zeroization guarantees.
 \end{enumerate}
 
 \subsection{Open Research Directions}
@@ -608,7 +622,9 @@ To prevent misinterpretation of our engineering results as production readiness,
   \item \emph{External cryptanalysis of Table~\ref{tab:challenges}:} Testing algebraic, hybrid, SAT/Gr\"obner, or tensor-geometric attacks against \texttt{gf16\_l0\_toy\_n3} through \texttt{gf16\_l5\_corridor\_n8}.
   \item \emph{Analytical Hilbert series for $\mathsf{M3\_blkTri}$ at $R \ge 3, d \ge R + 3$:} Proving or refuting block semi-regularity strictly below $D_3$.
   \item \emph{Completing the QROM EUF-CMA reduction:} Closing the remaining three obligations (Obligations~2--4) of Table~\ref{tab:t33-obligations} using~\cite{DFMS19,GHHM20}.
-  \item \emph{Hardware optimization and side-channel hardening:} Adding ARMv8 Crypto Extensions (\texttt{AESE}/\texttt{PMULL}) and formal \texttt{dudect}/\texttt{ctgrind} CI verification.
+  \item \emph{Security estimate for the corridor:} Running \texttt{msolve}/F4 or XL-type solvers on instances at and near $(8,16,360)$ (and on scaled-down corridor-shaped instances with $m \ge \dof$), and deriving a defensible concrete bit-security figure.
+  \item \emph{Formal soundness of \TZKtwo{}:} Deriving the per-profile soundness error of the VOLEitH layer (maximum over $\tau_0$) and its Fiat--Shamir/QROM loss, replacing the heuristic accounting of Section~\ref{sec:tzk2}.
+  \item \emph{Hardware and side-channel work:} A native ARM64 benchmark of the \texttt{c99-arm64-crypto} backend (implemented and checked under emulation in Stage~T42), bare-metal \texttt{dudect}/\texttt{ctgrind} in CI, cross-compiler assembly review, and power/EM masking.
 \end{enumerate}
 
 \subsection{Artifact Availability and Reproducibility}
