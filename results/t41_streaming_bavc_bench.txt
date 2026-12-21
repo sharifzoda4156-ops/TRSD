@@ -1,0 +1,23 @@
+T41: Streaming Two-Pass DFS One-Tree BAVC (< 32 KB RAM) Benchmarks
+===================================================================
+Host: Intel Xeon 2.00 GHz (x86_64, AES-NI + PCLMULQDQ + AVX2), CPython 3.12.16, GCC 13.3.0, rustc 1.100.0
+Vectors: results/t34_vectors.json (SHA-256: 220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb)
+
+Memory reduction (tzk2-compact, L_tot = 524,288):
+  C99 trsd_tzk2_prove  : ~32.0 MB heap (tree_nodes + leaf_coms) -> < 48 KB heap (0 MB tree/leaf_coms)
+  C99 trsd_tzk2_verify : ~33.6 MB heap (tree_nodes + node_known + leaf_coms) -> < 30 KB peak heap
+  Rust trsd-verify     : ~18.0 MB heap (Vec<u128> + Vec<u8>) -> 0 B heap (#![no_std], #![forbid(unsafe_code)])
+
+Timings (median ms, 5 repeats AES-NI / 2 repeats portable, 100% bit-exact T34 KAT):
+
+Backend: c99-portable
+  Profile        Before (prove / verify)      After T41 (prove / verify)
+  tzk2-fast      183.10 / 162.76 ms           186.29 / 158.74 ms
+  tzk2-small     606.86 / 551.53 ms           618.57 / 570.01 ms
+  tzk2-compact   3950.37 / 4020.07 ms         4370.96 / 4073.47 ms
+
+Backend: c99-aesni-pclmul (with incremental 4-way AVX2 TCOM)
+  Profile        Before (prove / verify)      After T41 (prove / verify)
+  tzk2-fast      18.29 / 7.73 ms              16.19 / 9.02 ms
+  tzk2-small     37.09 / 25.39 ms             37.29 / 32.82 ms
+  tzk2-compact   207.61 / 194.76 ms           225.19 / 233.37 ms
