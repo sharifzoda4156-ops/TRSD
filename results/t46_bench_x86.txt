@@ -1,0 +1,9 @@
+GitHub Actions run 50899377638, job 157115602520 (T46 workflow, 15 reps, Python 3.12.16, GCC 13.3.0)
+cpu={'arch': 'x86_64', 'model': 'INTEL(R) XEON(R) PLATINUM 8573C', 'has_aes': True, 'has_pclmul': True, 'has_avx2': True, 'has_arm64_crypto': False}
+c99-portable         tzk2-fast      205.79/ 203.49       98.78/  97.43
+c99-portable         tzk2-small     722.69/ 719.42      354.26/ 353.03
+c99-aesni-pclmul     tzk2-fast       14.63/  14.02        6.75/   6.57
+c99-aesni-pclmul     tzk2-small      47.75/  46.89       24.06/  23.70
+speedup c99-aesni-pclmul vs portable, tzk2-fast: Sign x14.07, Verify x14.62
+speedup c99-aesni-pclmul vs portable, tzk2-small: Sign x15.13, Verify x14.72
+cross-engine Verify of every proof by every engine: True

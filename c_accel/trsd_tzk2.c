@@ -45,6 +45,21 @@
 #include <arm_neon.h>
 #endif
 
+/*
+ * T45: ctgrind-style audit hook (Valgrind memcheck). Only compiled with -DTRSD_CTGRIND.
+ * Secret inputs are marked UNDEFINED by the harness; memcheck then reports every branch
+ * and every memory index that depends on a secret. CT_DECLASSIFY marks a value DEFINED
+ * where the protocol makes it public by design (commitment/hash outputs, masked witness,
+ * proof bytes). Every declassification point is listed in docs/T45.md. In normal builds
+ * the macro expands to nothing.
+ */
+#ifdef TRSD_CTGRIND
+#include <valgrind/memcheck.h>
+#define CT_DECLASSIFY(p, n) VALGRIND_MAKE_MEM_DEFINED((p), (n))
+#else
+#define CT_DECLASSIFY(p, n) ((void)0)
+#endif
+
 /* ========================================================================= */
 /* 0. Common utilities & secure zeroization                                  */
 /* ========================================================================= */
@@ -2592,6 +2607,7 @@ int trsd_tzk2_prove(
         shake256_finalize(&ctx);
         shake256_squeeze(&ctx, com_root, 32);
     }
+    CT_DECLASSIFY(com_root, sizeof(com_root));  /* hash of hiding tree commitments: public */
 
     /* 5. Consistency corrections corr_i = u^(0) ^ u^(i) and masked witness d = W ^ u^(0)_{0:L} */
     const uint8_t *u0 = u_trees;
@@ -2608,6 +2624,8 @@ int trsd_tzk2_prove(
     if (L & 1U) {
         d_bytes[wit_bytes - 1U] &= 0x0FU;
     }
+    CT_DECLASSIFY(corrs, corr_len);        /* one-time-pad consistency corrections: public */
+    CT_DECLASSIFY(d_bytes, wit_bytes);     /* witness masked by VOLE tape u^(0): public */
 
     /* 6. Fiat-Shamir H1 -> gamma -> public tensor fold */
     uint8_t h1[32];
@@ -2668,6 +2686,9 @@ int trsd_tzk2_prove(
     shake256_absorb(&sec.h2_ctx, A2_b, 16);
     shake256_finalize(&sec.h2_ctx);
     shake256_squeeze(&sec.h2_ctx, h2, 32);
+    CT_DECLASSIFY(A1_b, sizeof(A1_b));     /* masked QuickSilver coefficients: public */
+    CT_DECLASSIFY(A2_b, sizeof(A2_b));
+    CT_DECLASSIFY(h2, sizeof(h2));         /* Fiat-Shamir challenge hash: public */
 
     uint32_t ctr = 0;
     uint32_t delta_indices[TZK2_MAX_TAU];
@@ -2710,6 +2731,7 @@ int trsd_tzk2_prove(
         pos += TZK2_COM_LEN;
     }
     *proof_len_out = pos;
+    CT_DECLASSIFY(proof_out, pos);         /* serialized proof: public by design */
 
 cleanup:
     ct_memzero(root_seed, sizeof(sec.root_seed));
@@ -3368,6 +3390,13 @@ int trsd_sig_v1_sign(
     int nz_ok = trsd_sig_v1_public_from_packed(pk, w_packed, y_check);
     int pk_ok = ct_memcmp_eq(y_check, pk + 32, 180U);
     ct_memzero(y_check, sizeof(y_check));
+    {
+        /* Key-validity bit only: a valid key always takes the same path. */
+        int key_ok = nz_ok & pk_ok;
+        CT_DECLASSIFY(&key_ok, sizeof(key_ok));
+        nz_ok = key_ok;
+        pk_ok = key_ok;
+    }
     if ((nz_ok & pk_ok) == 0) {
         return -7;
     }

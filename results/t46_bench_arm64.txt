@@ -1,0 +1,9 @@
+GitHub Actions run 50899377638, job 157115601845 (T46 workflow, 15 reps, Python 3.12.16, GCC 13.3.0)
+cpu={'arch': 'aarch64', 'model': 'aarch64', 'has_aes': True, 'has_pclmul': False, 'has_avx2': False, 'has_arm64_crypto': True}
+c99-portable         tzk2-fast      151.40/ 150.93       72.94/  72.78
+c99-portable         tzk2-small     536.86/ 536.47      262.97/ 262.42
+c99-arm64-crypto     tzk2-fast       27.07/  26.57       12.54/  12.51
+c99-arm64-crypto     tzk2-small     103.44/ 102.87       49.49/  49.40
+speedup c99-arm64-crypto vs portable, tzk2-fast: Sign x5.59, Verify x5.82
+speedup c99-arm64-crypto vs portable, tzk2-small: Sign x5.19, Verify x5.31
+cross-engine Verify of every proof by every engine: True

@@ -1,0 +1,39 @@
+name: T46 side-channel and ARM64 speed-up
+on:
+  push:
+    paths:
+      - experiments/t46_*.py
+      - c_accel/t46_ctgrind_harness.c
+      - c_accel/trsd_tzk2.c
+      - .github/workflows/t46.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  t46:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Valgrind
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq valgrind
+      - name: Hardware engine speed-up (native)
+        run: python -m experiments.t46_arm64_bench --reps 15 --out t46_bench.json
+      - name: ctgrind and mutation controls (quick matrix)
+        run: python -m experiments.t46_sidechannel_audit --quick --out t46_audit.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: t46-${{ matrix.os }}
+          path: |
+            t46_bench.json
+            t46_audit.txt
