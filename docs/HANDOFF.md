@@ -160,7 +160,12 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
 ## T29 · 21 декабря 2026 · Протокол `TZK2` (One-Tree BAVC, строгий QROM ≥ 128 бит)
 
 - Добавлены [docs/T29.md](T29.md), `src/trsd_zk_v2.py`, `experiments/t29_tzk2_one_tree_bavc.py`, `tests/test_t29_tzk2_one_tree_bavc.py` (5 проверок), `results/t29_tzk2_one_tree_bavc.txt`.
-- На коридоре `(16, 8, 16, 360)` (`pk = 212 Б`) получены размеры `tzk2-fast` **4 841 Б**, `tzk2-small` **4 361 Б**, `tzk2-compact` **3 849 Б** при строгих ROM = `130.42` бит и QROM = `128.42` бит; `verify_trsd_v02_gf16_any` сохраняет полную обратную совместимость со всеми 9 вызовами T26 (`TZK1`). Следующий шаг — **T30** (`AES-CTR` + полный constant-time C99-движок).
+- На коридоре `(16, 8, 16, 360)` (`pk = 212 Б`) получены размеры `tzk2-fast` **4 841 Б**, `tzk2-small` **4 361 Б**, `tzk2-compact` **3 849 Б** при строгих ROM = `130.42` бит и QROM = `128.42` бит; `verify_trsd_v02_gf16_any` сохраняет полную обратную совместимость со всеми 9 вызовами T26 (`TZK1`).
+
+## T30 · 21 декабря 2026 · Полный constant-time C99-движок `TZK2` и `AES-128-CTR`
+
+- Добавлены [docs/T30.md](T30.md), `c_accel/trsd_tzk2.c`, `experiments/t30_c99_aesni_ct_engine.py`, `tests/test_t30_c99_aesni_ct_engine.py` (4 проверки), `results/t30_c99_aesni_ct_engine.txt`; в `src/trsd_zk_v2.py` добавлены `AES-128-CTR/MMO` для BAVC/VOLE и обёртка `TZK2CEngine` / `load_tzk2_c_engine` с прозрачным откатом на Python stdlib.
+- Подтверждена бит-в-бит идентичность (`python-stdlib == c99-portable == c99-aesni-pclmul`) и FIPS 197 KATs; статический constant-time аудит (0 таблиц S-box в C, bitsliced Бояр–Перальта, безветвящиеся `ct_gf16_emb`/`assemble_ext_vector_ct`/`prover_deg3_coeffs_ct`, `volatile` очистка `ct_memzero`) пройден 9/9. На Intel Xeon 2.30 ГГц (`AES-NI + PCLMULQDQ + AVX2`): `tzk2-fast` **8.41 / 6.48 мс** (`< 10 мс`), `tzk2-small` **22.74 / 21.54 мс**, `tzk2-compact` **175.66 / 165.32 мс**. Следующий шаг — **T31** (финальные бенчмарки и обновление препринта).
 
 
 

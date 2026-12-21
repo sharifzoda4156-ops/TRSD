@@ -88,3 +88,4 @@ OK
 
 [T29 · протокол `TZK2` (One-Tree BAVC, строгий QROM ≥ 128 бит, 3 849–4 841 Б)](docs/T29.md)
 
+[T30 · полный constant-time C99-движок `TZK2` (`AES-128-CTR`, `AES-NI + PCLMULQDQ`, 8.4 / 6.5 мс)](docs/T30.md)
