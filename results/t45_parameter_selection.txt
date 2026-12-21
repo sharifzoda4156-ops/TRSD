@@ -1,0 +1,50 @@
+T45: parameter selection for TRSD-SIG-v1 (q = 16)
+==============================================================================================================
+All numbers are log2 of operations in the models stated in the module docstring; they are
+cost-model estimates, not proofs, and no external cryptanalysis has been performed.
+
+1. Candidate sweep, R = 2n, m = R(3n-2) + 8 (pure-cubic window m <= D_3, Koszul threshold R > R_kosz)
+--------------------------------------------------------------------------------------------------------------
+ n   R    m | T13-T18 cl. T18 quant. |   generic hybrid (k,d) |       block-trilinear hybrid | min cl.  pk B  wit B
+ 8  16  360 |       608.0      304.0 |     1057.0 (140,79) |      298.9 t=0 >= (no drop up to d=30) |   298.9   212    192
+ 9  18  458 |       867.8      542.0 |     1361.9 (210,79) |      320.1 t=0 >= (no drop up to d=30) |   320.1   261    243
+10  20  568 |      1082.7      733.4 |     1716.6 (292,80) |      338.9 t=0 >= (no drop up to d=30) |   338.9   316    300
+11  22  690 |      1321.5      893.9 |     2120.0 (388,80) |      356.0 t=0 >= (no drop up to d=30) |   356.0   377    363
+12  24  824 |      1584.2     1070.3 |     2576.5 (498,80) |      371.6 t=0 >= (no drop up to d=30) |   371.6   444    432
+13  26  970 |      1870.7     1262.6 |     3073.2 (618,80) |      385.9 t=0 >= (no drop up to d=30) |   385.9   517    507
+14  28 1128 |      2181.1     1470.8 |     3623.7 (752,80) |      399.1 t=0 >= (no drop up to d=30) |   399.1   596    588
+15  30 1298 |      2515.4     1695.0 |     4228.2 (900,80) |      411.4 t=0 >= (no drop up to d=30) |   411.4   681    675
+
+2. Selection by security target
+--------------------------------------------------------------------------------------------------------------
+  n = 8 is the smallest admissible n (section 4) and its weakest modelled attack is 2^299
+  (a truncation lower bound, see section 3), above 2^256. The algebraic problem therefore does not
+  force larger n for 128, 192 or 256-bit targets in these models. What does bind is the proof layer:
+  TZK2 gives 128.42-bit QROM soundness (T29), so 192/256-bit signatures would need new TZK2
+  profiles (more repetitions), which this task does not provide. Larger n only costs size:
+  pk 212 B -> 681 B between n = 8 and n = 15 without a gain that any target needs.
+
+3. Chosen point (8, 16, 360) over GF(16): margin analysis
+--------------------------------------------------------------------------------------------------------------
+  weakest modelled classical attack: 2^298.9 (generic hybrid 2^1057.0 at k=140, Bardet d=79; block-trilinear 2^298.9, >= (no drop up to d=30))
+  margin over 128 bits: 170.9 bits; the proof layer (TZK2 QROM soundness 128.42 bits,
+  T29) is the binding constraint of the signature, not the algebraic problem.
+
+4. Why n = 8, R = 16, m = 360 (and not smaller)
+--------------------------------------------------------------------------------------------------------------
+  n = 7 is excluded structurally: dof = 266 > D_3 = 252, so the window dof <= m <= D_3 is empty (T19).
+  m = 360 = dof + 8 keeps the witness determined by the measurements with 8 spare equations and stays
+  below the D_3 = 392 boundary where cross-block syzygies appear (T21, T24).
+
+5. Calibration of the block-trilinear estimator against measured msolve F4 degrees (T16, F_32003)
+--------------------------------------------------------------------------------------------------------------
+   n  R    m  D_3 in window msolve d_F4  model d  comment
+   3  2   18   12     False           5        5  model = measured
+   3  2   22   12     False           4        4  model = measured
+   3  3   24   12     False           5        8  model OVER-estimates degree
+   3  3   27   12     False           4        6  model OVER-estimates degree
+  No calibration point lies inside the window (n >= 4 needed; msolve times out there, T16 gives only
+  d_F4 >= 6 for n = 4, R = 3, m = 30 against model d = 19). For R >= 3 the model over-estimates the
+  degree that F4 actually needs. Consequence: the 2^299 figure is a model value, NOT a proven lower
+  bound, and the closing statement is limited to: no known attack and no tested structure gives a
+  cheaper path; this is exactly what external cryptanalysis of the T26 challenges must test.
