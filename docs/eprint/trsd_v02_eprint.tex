@@ -10,7 +10,7 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{url}
-\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black,pdfauthor={Abubakr Sharifzoda},pdftitle={Tensor Rank Syndrome Decoding (TRSD v0.2)}]{hyperref}
 
 \newtheorem{definition}{Definition}
 \newtheorem{theorem}{Theorem}
@@ -40,7 +40,8 @@
 Structural Cryptanalysis of the Pure-Cubic Corridor,\\
 Direct Degree-3 One-Tree VOLEitH Proofs, and a Research Signature Prototype}}
 
-\author{TRSD Research Project (\texttt{sharifzoda4156-ops})\\
+\author{Abubakr Sharifzoda\\
+\small\href{mailto:sharifzoda4156@gmail.com}{\texttt{sharifzoda4156@gmail.com}}\\
 \small\url{https://github.com/sharifzoda4156-ops/TRSD}\\
 \small Release \texttt{v0.2.0} $\cdot$ Apache License 2.0}
 
@@ -428,9 +429,9 @@ The full \TZKtwo{} prove/verify pipeline is implemented in \texttt{c\_accel/trsd
 
 \subsection{Four-Way KAT Interoperability and Rust Verifier (Stages~T34--T36)}
 To verify cross-language specification fidelity, Stage~T34 generated the canonical public KAT file \path{results/t34_vectors.json} (LF SHA-256 digest below) from the public \texttt{corridor\_n8} fixture:
-\[
+\begin{center}
   \small\texttt{220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb}
-\]
+\end{center}
 with three deterministic test vectors:
 \begin{itemize}[leftmargin=*,nosep]
   \item \texttt{tzk2-fast}: $M = \texttt{0x00ff}$, $\texttt{salt} = \texttt{00..0f}$, $|\sigma| = 4\,841$~B;
@@ -500,28 +501,28 @@ Table~\ref{tab:nist} compares our research prototype \TRSD{}~v0.2 + \TZKtwo{} ag
 \caption{Category~I comparison against NIST PQC Additional Signatures Round~2 (primary specifications) and NIST IR~8610 (May 2026). Speeds for NIST candidates reflect published optimized AVX2/AES-NI x86-64 figures ($\sim$3--4~GHz); \TRSD{} speeds are single-core raw \TZKtwo{} prove/verify on Xeon 2.30~GHz (Table~\ref{tab:t31-bench}).}
 \label{tab:nist}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}l l r r r l l@{}}
 \toprule
-\textbf{Scheme (Round~2 / FIPS)} & \textbf{Assumption} & \textbf{pk (B)} & \textbf{sig (B)} & \textbf{Sum (B)} & \textbf{Sign/Ver (est.)} & \textbf{NIST IR 8610} \\
+\textbf{Scheme (R2 / FIPS)} & \textbf{Assumption} & \textbf{pk} & \textbf{sig (B)} & \textbf{Sum (B)} & \textbf{Sign/Ver (ms)} & \textbf{IR~8610} \\
 \midrule
-FAEST-128s (v2.0) & AES-128 OWF & 32 & 4\,506 & 4\,538 & $\sim$5--15 ms & Round~3 \\
-FAEST-128f (v2.0) & AES-128 OWF & 32 & 5\,924 & 5\,956 & $\sim$0.5--2 ms & Round~3 \\
+FAEST-128s (v2.0) & AES-128 OWF & 32 & 4\,506 & 4\,538 & $\sim$5--15 & Round~3 \\
+FAEST-128f (v2.0) & AES-128 OWF & 32 & 5\,924 & 5\,956 & $\sim$0.5--2 & Round~3 \\
 FAEST-EM-128s / f & AES-128 EM & 32 & 3\,906 / 5\,060 & 3\,938 / 5\,092 & $\sim$4--12 / 0.5--1.5 & Round~3 \\
-SDitH2-L1-gf2-s & Syndrome Dec. & 70 & 3\,705 & 3\,775 & $\sim$5--20 ms & Round~3 \\
-SDitH2-L1-gf2-f & Syndrome Dec. & 70 & 4\,484 & 4\,554 & $\sim$1--4 ms & Round~3 \\
-MQOM2-L1-gf2-s5r & MQ ($\mathbb{F}_2$) & 52 & 2\,820 & 2\,872 & $\sim$4--12 ms & Round~3 \\
-MQOM2-L1-gf16-f5r & MQ ($\Fsixteen$) & 60 & 3\,280 & 3\,340 & $\sim$1--3 ms & Round~3 \\
-PERK-1-Short / Fast & r-IPKP & $\sim$104 & 3.48 / 4.32 kB & $\sim$3.58 / 4.42 kB & slower than FAEST & Not selected \\
-Mirath-1b-Short / Fast & MinRank ($\Fsixteen$) & 57 & 2\,990 / 3\,456 & 3\,047 / 3\,513 & $\sim$2--15 ms & Not selected \\
-Mirath-1a-Short / Fast & MinRank ($\Fsixteen$) & 73 & 3\,182 / 3\,728 & 3\,255 / 3\,801 & $\sim$2--15 ms & Not selected \\
+SDitH2-L1-gf2-s & Syndrome Dec. & 70 & 3\,705 & 3\,775 & $\sim$5--20 & Round~3 \\
+SDitH2-L1-gf2-f & Syndrome Dec. & 70 & 4\,484 & 4\,554 & $\sim$1--4 & Round~3 \\
+MQOM2-L1-gf2-s5r & MQ ($\mathbb{F}_2$) & 52 & 2\,820 & 2\,872 & $\sim$4--12 & Round~3 \\
+MQOM2-L1-gf16-f5r & MQ ($\Fsixteen$) & 60 & 3\,280 & 3\,340 & $\sim$1--3 & Round~3 \\
+PERK-1-Short / Fast & r-IPKP & $\sim$104 & 3.48 / 4.32 kB & $\sim$3.58 / 4.42 kB & slower than FAEST & Not sel. \\
+Mirath-1b-Short / Fast & MinRank ($\Fsixteen$) & 57 & 2\,990 / 3\,456 & 3\,047 / 3\,513 & $\sim$2--15 & Not sel. \\
+Mirath-1a-Short / Fast & MinRank ($\Fsixteen$) & 73 & 3\,182 / 3\,728 & 3\,255 / 3\,801 & $\sim$2--15 & Not sel. \\
 \midrule
-ML-DSA-44 (Cat.\ II) & MLWE / MSIS & 1\,312 & 2\,420 & 3\,732 & $<$0.2 ms & FIPS~204 \\
+ML-DSA-44 (Cat.\ II) & MLWE / MSIS & 1\,312 & 2\,420 & 3\,732 & $<$0.2 & FIPS~204 \\
 SLH-DSA-128s / f & Hash-based & 32 & 7\,856 / 17\,088 & 7\,888 / 17\,120 & $\sim$20--300 / 2--15 & FIPS~205 \\
 \midrule
-\textbf{\TRSD{} + \TZKtwo-compact} & \TRSD{} v0.2 & \textbf{212} & \textbf{3\,849} & \textbf{4\,061} & 184.4 / 166.2 ms & \emph{Prototype} \\
-\textbf{\TRSD{} + \TZKtwo-small}   & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,361} & \textbf{4\,573} & 25.8 / 24.3 ms & \emph{Prototype} \\
-\textbf{\TRSD{} + \TZKtwo-fast}    & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,841} & \textbf{5\,053} & 8.57 / 6.97 ms & \emph{Prototype} \\
+\textbf{\TRSD{}+\TZKtwo-compact} & \TRSD{} v0.2 & \textbf{212} & \textbf{3\,849} & \textbf{4\,061} & 184.4 / 166.2 & \emph{Proto.} \\
+\textbf{\TRSD{}+\TZKtwo-small}   & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,361} & \textbf{4\,573} & 25.8 / 24.3 & \emph{Proto.} \\
+\textbf{\TRSD{}+\TZKtwo-fast}    & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,841} & \textbf{5\,053} & 8.57 / 6.97 & \emph{Proto.} \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -549,7 +550,7 @@ To invite independent external cryptanalysis without relying on author-side asse
 
 \begin{table}[t]
 \centering
-\caption{Public blind challenge ladder in \path{results/t26_challenges/} (Stage~T26). All $7$ $\Fsixteen$ instances include verified \TZKone{} existence proofs; all $9$ witnesses were sampled from \texttt{os.urandom} and discarded.}
+\caption{Public blind challenge ladder in \texttt{results/t26\_challenges/} (Stage~T26). All $7$ $\Fsixteen$ instances include verified \TZKone{} existence proofs; all $9$ witnesses were sampled from \texttt{os.urandom} and discarded.}
 \label{tab:challenges}
 \small
 \begin{tabular}{@{}l r r r r r r r c r@{}}
@@ -608,7 +609,7 @@ cargo test --release --manifest-path rust/Cargo.toml
 \end{verbatim}
 }
 
-{\emergencystretch=1.5em
+{\sloppy
 \bibliographystyle{alpha}
 \bibliography{references}
 }
