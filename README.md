@@ -86,3 +86,5 @@ OK
 
 [Итоги Этапа 6 (T26–T28) и сравнение с NIST PQC Additional Signatures Round 2](docs/T28_stage6_summary.md)
 
+[T29 · протокол `TZK2` (One-Tree BAVC, строгий QROM ≥ 128 бит, 3 849–4 841 Б)](docs/T29.md)
+

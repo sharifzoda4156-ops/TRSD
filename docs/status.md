@@ -322,7 +322,10 @@
     `python3 -m experiments.t26_challenge_ladder --verify-dir results/t26_challenges` → 9/9 вызовов `OK=True`, 7/7 `TZK1=True`;
     CAS-набор (`MSOLVE` + `SINGULAR`, T16/T16b/T17/T21/T24) → **33 из 33 тестов OK**.
   - Модели v0.1 (`src/trsd.py`, `src/fixture.py`, `results/example.json`) и v0.2 (`src/trsd_v02.py`) не изменялись.
-- [ ] **Открытые направления после T01–T28:** независимый внешний криптоанализ лестницы `results/t26_challenges/`, аналитический ряд Гильберта `M3_blkTri` при $R \ge 3, d \ge R+3$, строгая QROM-редукция `TZK1` ($\ge 128$ бит под Гровером) и constant-time C-реализация GGM-дерева.
+- [x] **T29 · 21 декабря 2026.** [Отчёт T29](T29.md): протокол `TZK2` с единым перемежающимся деревом One-Tree (BAVC), компактным заголовком (`89 Б`) и строгой soundness ≥ 128 бит одновременно в ROM (`130.42 бит`) и консервативном QROM (`128.42 бит`) (`src/trsd_zk_v2.py`, `experiments/t29_tzk2_one_tree_bavc.py`, 5 проверок в `tests/test_t29_tzk2_one_tree_bavc.py`, лог `results/t29_tzk2_one_tree_bavc.txt`, CPython 3.12.16, stdlib).
+  - Размеры на коридоре `(16, 8, 16, 360)` (`pk = 212 Б`): `tzk2-fast` **4 841 Б** (−1 392 Б к `TZK1-fast`), `tzk2-small` **4 361 Б** (−592 Б к `TZK1-small`), `tzk2-compact` **3 849 Б** (−720 Б к `TZK1-compact`, короче `FAEST-EM-128s` 3 906 Б).
+  - Сохранена 100% обратная совместимость с `TZK1` (`verify_trsd_v02_gf16_any` проверяет все 7/7 доказательств в `results/t26_challenges/`).
+- [ ] **Следующий шаг (Этап 7 · T30–T31):** перевод внутреннего PRG деревьев BAVC/VOLE на `AES-128-CTR`, полный constant-time C99-движок `prove`/`verify` (`AES-NI + PCLMULQDQ` с переносимым C99 и Python stdlib откатом, бит-в-бит идентичность, цель `< 10 мс`), финальные бенчмарки и обновление препринта.
 
 
 

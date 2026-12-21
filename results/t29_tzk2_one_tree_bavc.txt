@@ -1,0 +1,18 @@
+T29: TZK2 One-Tree (BAVC) Protocol, Strict QROM >= 128b Audit, and Corridor Benchmarks
+==================================================================================================
+1. Parameter & Soundness Table (corridor: GF(16), n=8, R=16, m=360, pk=212 B)
+Profile       tau   B  w T_open   L_tot |   R1_b  R2_ROM R2_QROM MinQROM | Size_B  p_open  ExpCtr
+--------------------------------------------------------------------------------------------------
+tzk2-fast      12 128  4    107   20480 | 128.00  130.42  128.42  128.00 |   4841  0.0123    1297
+tzk2-small     10 128  4    109   73728 | 128.00  130.42  128.42  128.00 |   4361  0.0113    1412
+tzk2-compact    8 128  4    109  524288 | 128.00  130.42  128.42  128.00 |   3849  0.0043    3692
+
+2. End-to-End Corridor Benchmarks (pure Python stdlib SHAKE-256 BAVC; fixed salt)
+Profile        Bytes   vs TZK1     ctr OpenNodes   Prove_ms  Verify_ms VerifyOK
+----------------------------------------------------------------------------------
+tzk2-fast       4841    -1392B    1329   106/107      956.5      619.8     True
+tzk2-small      4361     -592B    2219   107/109     1747.6     1390.5     True
+tzk2-compact    3849     -720B    9653   104/109     6446.7     5998.2     True
+
+3. Backward Compatibility with TZK1 (T26 Blind Challenge Ladder)
+  Total T26 challenges: 9, TZK1 proofs checked via verify_trsd_v02_gf16_any: 7/7 OK
