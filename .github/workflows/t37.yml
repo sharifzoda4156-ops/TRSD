@@ -1,0 +1,28 @@
+name: T37 measurements
+on:
+  push:
+    paths:
+      - experiments/t37_verify.py
+      - .github/workflows/t37.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Measure T32 Verify on T34 vectors
+        env:
+          T37_RUNNER: ${{ matrix.os }}
+        run: python -m experiments.t37_verify
