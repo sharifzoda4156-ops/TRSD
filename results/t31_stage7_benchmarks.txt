@@ -1,0 +1,21 @@
+================================================================================================
+TRSD v0.2 — Stage 7 (T31): Final Reproducible Multi-Backend Benchmarks for TZK2
+================================================================================================
+Fixture:  corridor_n8 (GF(16), n=8, R=16, m=360, pk=212 B, wit=192 B)
+Python:   3.12.16 (main, Nov 17 2026, 23:02:19) [GCC 13.3.0]
+GCC:      gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+CPU:      Intel(R) Xeon(R) CPU @ 2.30GHz (x86_64; aes=True, pclmulqdq=True, avx2=True)
+Salt schedule: deterministic `_salt_for(r)` = [(r*37 + j*13 + 7) & 0xFF for j in 0..15]
+
+Profile       |   Size |      ROM/QROM |      python-stdlib |  c99-portable (CT) |   c99-aesni-pclmul | 3-way==
+------------------------------------------------------------------------------------------------
+tzk2-fast     |  4841B | 130.42/128.42b | 10860.4/10718.1 ms |  162.12/ 152.53 ms |    8.57/   6.97 ms |    True
+tzk2-small    |  4361B | 130.42/128.42b | 36843.5/36598.0 ms |  541.04/ 531.38 ms |   25.82/  24.25 ms |    True
+tzk2-compact  |  3849B | 130.42/128.42b | 255791.9/ (C-ver) ms | 3767.86/3738.05 ms |  184.42/ 166.17 ms |    True
+
+Detailed c99-aesni-pclmul min/median & speedup vs python-stdlib:
+  tzk2-fast     (30 salts): prove min=  7.20 med=  8.57 ms (  1267x vs py) | verify min=  6.83 med=  6.97 ms (  1538x vs py) | ctr_med=835
+  tzk2-small    (15 salts): prove min= 24.64 med= 25.82 ms (  1427x vs py) | verify min= 23.96 med= 24.25 ms (  1509x vs py) | ctr_med=655
+  tzk2-compact  ( 5 salts): prove min=174.27 med=184.42 ms (  1387x vs py) | verify min=165.27 med=166.17 ms (  C99 cross-ver) | ctr_med=2719
+
+Static constant-time audit (`c_accel/trsd_tzk2.c`): ALL PASS (9/9)

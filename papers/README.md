@@ -47,5 +47,11 @@ Ron Shaw, Neil Gordon, Hans Havlicek. [Aspects of the Segre variety S₁,₁,₁
 - N. Aaraj, S. Bettaieb, L. Bidoux, A. Budroni, V. Dyseryn, A. Esser, T. Feneuil, P. Gaborit, M. Kulkarni, V. Mateu, M. Palumbi, L. Perin, M. Rivain, J.-P. Tillich, K. Xagawa (февраль / декабрь 2025), *PERK Specification* (Round 2 v2.0.0–v2.2.0, [perk-v2.0.0.pdf](https://pqc-perk.org/assets/downloads/perk-v2.0.0.pdf), [perk-v2.2.0.pdf](https://pqc-perk.org/assets/downloads/perk-v2.2.0.pdf), [pqc-perk.org](https://pqc-perk.org/)). Permuted Kernel (r-IPKP) + VOLEitH: `PERK-1-Short/Fast` (pk ≈ 104 Б, sig 3.48 / 4.32 kB).
 - G. Adj, N. Aragon, L. Bidoux, P. Gaborit, M. Rivain, J.-P. Tillich et al. (2025), *Mirath Signature Scheme* (Round 2, слияние MIRA и MiRitH, [NIST Round 2 PDF](https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-2/spec-files/mirath-spec-round2-web.pdf), [mirath_v2.0.1.pdf](https://pqc-mirath.org/assets/downloads/mirath_v2.0.1.pdf), [pqc-mirath.org](https://pqc-mirath.org/)). MinRank над $\mathbb{F}_{16}$ + TCitH: `Mirath-1b-Short/Fast` (pk 57 Б, sig 2 990 / 3 456 Б), `Mirath-1a-Short/Fast` (pk 73 Б, sig 3 182 / 3 728 Б). [Сравнение в T28](../docs/T28_stage6_summary.md) и [препринте](../docs/preprint_trsd_v02.md).
 
+## Дополнение T29–T30 · One-Tree BAVC и constant-time bitsliced AES-128
+
+- C. Baum, L. Braun, C. Delpech de Saint Guilhem, M. Klooß, C. Majenz, S. Oechsner, E. Orsini, S. Ramacher, C. Rechberger, L. Roy, P. Scholl (2024), *FAEST v2 / Batch All-but-One Vector Commitments (BAVC)* — единое перемежающееся GGM-дерево с порогом раскрываемых узлов $T_{\text{open}}$ и лёгким grinding (используется в [T29](../docs/T29.md) для `TZK2`).
+- J. Boyar, R. Peralta (2010), *A New Combinational Logic Minimization Technique with Applications to Cryptology*, SEA 2010, LNCS 6049, pp. 178–189 ([IACR ePrint 2009/191](https://eprint.iacr.org/2009/191)). 115-вентильная башенно-полевая комбинационная схема S-box AES без таблиц поиска (используется в переносимой constant-time bitsliced реализации `c_accel/trsd_tzk2.c`, [T30](../docs/T30.md)).
+- NIST (2001 / 2023), *FIPS PUB 197-upd1: Advanced Encryption Standard (AES)* ([DOI 10.6028/NIST.FIPS.197-upd1](https://doi.org/10.6028/NIST.FIPS.197-upd1)). Спецификация и контрольные векторы Appendix B / C.1 для верификации `AES-128` в `python-stdlib`, `c99-portable` и `c99-aesni-pclmul`.
+
 
 
