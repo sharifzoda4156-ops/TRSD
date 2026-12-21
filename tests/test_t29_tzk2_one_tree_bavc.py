@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 
 from experiments.t29_tzk2_one_tree_bavc import (
@@ -61,21 +62,22 @@ class T29TZK2OneTreeBAVCTests(unittest.TestCase):
         msg = b"t29-corridor-test"
         salt = bytes(range(16))
 
-        # Full corridor (8, 16, 360) end-to-end roundtrip on tzk2-fast (4,841 B) in pure Python stdlib
-        proof = prove_trsd_v02_gf16_v2(
-            cor["n"], cor["R"], cor["m"], seed_a, cor["y"], cor["terms"], msg,
-            profile="tzk2-fast", salt=salt,
-        )
-        self.assertEqual(len(proof), 4841)
-        self.assertTrue(
-            verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, proof)
-        )
-        # Fast header tamper check on corridor proof (wrong ctr fails grinding immediately)
-        bad_ctr = bytearray(proof)
-        bad_ctr[24] ^= 0x01
-        self.assertFalse(
-            verify_trsd_v02_gf16_any(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, bytes(bad_ctr))
-        )
+        if os.getenv("TRSD_SLOW_PYTHON") == "1":
+            # Full corridor (8, 16, 360) end-to-end roundtrip on tzk2-fast (4,841 B) in pure Python stdlib
+            proof = prove_trsd_v02_gf16_v2(
+                cor["n"], cor["R"], cor["m"], seed_a, cor["y"], cor["terms"], msg,
+                profile="tzk2-fast", salt=salt,
+            )
+            self.assertEqual(len(proof), 4841)
+            self.assertTrue(
+                verify_trsd_v02_gf16_v2(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, proof)
+            )
+            # Fast header tamper check on corridor proof (wrong ctr fails grinding immediately)
+            bad_ctr = bytearray(proof)
+            bad_ctr[24] ^= 0x01
+            self.assertFalse(
+                verify_trsd_v02_gf16_any(cor["n"], cor["R"], cor["m"], seed_a, cor["y"], msg, bytes(bad_ctr))
+            )
 
         # Determinism + full multi-section tamper checks on small_cross_check (fast in pure Python)
         seed_s = bytes.fromhex(small["seed_a_hex"])

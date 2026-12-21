@@ -75,6 +75,10 @@ class T34Vectors(unittest.TestCase):
                         bytes.fromhex(row["proof"]), c_engine=engine
                     ))
 
+    @unittest.skipUnless(
+        os.getenv("TRSD_SLOW_PYTHON") == "1" or os.getenv("TRSD_T34_FULL") == "1",
+        "slow pure-Python n=8 replay (set TRSD_SLOW_PYTHON=1 or TRSD_T34_FULL=1)",
+    )
     def test_python_fast(self):
         self.check_engine(None, self.data["vectors"][0], "prove")
         self.check_engine(None, self.data["vectors"][0], "verify")

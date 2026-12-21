@@ -834,6 +834,7 @@ def load_tzk2_c_engine(lib_path: Optional[str] = None) -> Optional[TZK2CEngine]:
     repo_root = Path(__file__).resolve().parent.parent
     candidates = [
         repo_root / "c_accel" / "libtrsd_tzk2_aesni.so",
+        repo_root / "c_accel" / "libtrsd_tzk2_arm64.so",
         repo_root / "c_accel" / "libtrsd_tzk2.so",
         repo_root / "c_accel" / "libtrsd_tzk2_portable.so",
     ]
