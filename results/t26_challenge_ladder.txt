@@ -1,0 +1,17 @@
+T26: TRSD v0.2 Blind Challenge Ladder Verification
+==============================================================================================
+Level ID                 q  n  R   m  D3   K  Ker_b v02   | TZK1_B TZK1  OK  
+-----------------------------------------------------------------------------
+gf16_l0_toy_n3          16  3  3  12  12  15   60.0 False |   3385 True  True
+gf16_l1_small_n4        16  4  8  36  36  28  112.0 False |   3929 True  True
+gf16_l2_small_n5        16  5 10  76  80  49  196.0 False |   4361 True  True
+gf16_l3_mid_n6          16  6 12 144 150  72  288.0 False |   4889 True  True
+gf16_l4_mid_n7          16  7 14 244 252  99  396.0 False |   5513 True  True
+gf16_l5_corridor_n8     16  8 16 360 392 152  608.0 True  |   6233 True  True
+gf16_l6_corridor_n9     16  9 18 459 576 270 1080.0 True  |   7049 True  True
+gf251_l5_corridor_n8   251  8 16 360 392 152 1211.7 True  |      - -     True
+gf251_l6_corridor_n9   251  9 18 459 576 270 2152.3 True  |      - -     True
+
+Calibration check (distinguishing any-witness vs original-tensor):
+  planted witness : {'witness_valid': True, 'matches_planted_tensor': True}
+  distinct witness: {'witness_valid': True, 'matches_planted_tensor': False} (found in 27 trials)
