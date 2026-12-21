@@ -1,0 +1,37 @@
+name: EUF-CMA game
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: "Раундов на противника"
+        default: "20"
+  pull_request:
+    paths:
+      - "experiments/euf_cma_game.py"
+      - "src/trsd_signature.py"
+      - "src/trsd_zk_v2.py"
+permissions:
+  contents: read
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        profile: [tzk2-fast, tzk2-small]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Play EUF-CMA game
+        run: python -m experiments.euf_cma_game --profile ${{ matrix.profile }} --rounds ${{ github.event.inputs.rounds || '10' }} --json game.json | tee game.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: euf-cma-game-${{ matrix.profile }}
+          path: |
+            game.json
+            game.txt
