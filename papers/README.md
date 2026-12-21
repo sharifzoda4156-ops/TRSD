@@ -53,5 +53,8 @@ Ron Shaw, Neil Gordon, Hans Havlicek. [Aspects of the Segre variety S₁,₁,₁
 - J. Boyar, R. Peralta (2010), *A New Combinational Logic Minimization Technique with Applications to Cryptology*, SEA 2010, LNCS 6049, pp. 178–189 ([IACR ePrint 2009/191](https://eprint.iacr.org/2009/191)). 115-вентильная башенно-полевая комбинационная схема S-box AES без таблиц поиска (используется в переносимой constant-time bitsliced реализации `c_accel/trsd_tzk2.c`, [T30](../docs/T30.md)).
 - NIST (2001 / 2023), *FIPS PUB 197-upd1: Advanced Encryption Standard (AES)* ([DOI 10.6028/NIST.FIPS.197-upd1](https://doi.org/10.6028/NIST.FIPS.197-upd1)). Спецификация и контрольные векторы Appendix B / C.1 для верификации `AES-128` в `python-stdlib`, `c99-portable` и `c99-aesni-pclmul`.
 
+## Дополнение T48
 
-
+- E. Byrne, A. Couvreur, L. François (2026), *Decoding Algorithms for Tensor Codes* ([arXiv:2604.16105](https://arxiv.org/abs/2604.16105)). Декодирование тензорных кодов через слои Габидулина; метрики не выше тензорного ранга. [Применение в T48](../docs/T48.md).
+- M. Bardet и др. (2020), *Improvements of Algebraic Attacks for solving the Rank Decoding and MinRank problems*, ASIACRYPT 2020 ([arXiv:2002.08322](https://arxiv.org/abs/2002.08322)). Формулы MaxMinors, использованные в T48 §4.4.
+- Z. Chen, Y. Wang (2026), *Tensor-Action Ko–Lee Cryptography* ([arXiv:2608.15030](https://arxiv.org/abs/2608.15030)). Шифрование на коммутирующих подгруппах $\mathrm{GL}_d^3$ сломано линейной декомпозицией.
