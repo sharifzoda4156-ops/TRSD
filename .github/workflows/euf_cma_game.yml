@@ -4,7 +4,7 @@ on:
     inputs:
       rounds:
         description: "Раундов на противника"
-        default: "3"
+        default: "20"
   pull_request:
     paths:
       - "experiments/euf_cma_game.py"
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Play EUF-CMA game
-        run: python -m experiments.euf_cma_game --profile ${{ matrix.profile }} --rounds ${{ github.event.inputs.rounds || '2' }} --json game.json | tee game.txt
+        run: python -m experiments.euf_cma_game --profile ${{ matrix.profile }} --rounds ${{ github.event.inputs.rounds || '10' }} --json game.json | tee game.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
