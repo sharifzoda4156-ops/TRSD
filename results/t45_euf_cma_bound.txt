@@ -1,0 +1,8 @@
+profile,log_qS,log_qH,log_eps0,log_dS,log_dE,log_Lrho
+fast,20,30,0.0,-12.1,-3.3,34.8
+fast,20,20,-5.2,-21.1,-43.3,-5.2
+fast,32,30,0.0,-9.7,-3.3,34.8
+fast,40,30,0.0,-1.7,-3.3,34.8
+fast,64,64,0.0,74.1,132.7,170.8
+max log2 qH (qS=2^20, qA=qH): 21
+max log2 qH (qS=2^32, qA=qH): 21
