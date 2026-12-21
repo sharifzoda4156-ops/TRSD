@@ -21,5 +21,11 @@ jobs:
           python -m pip install --upgrade pip
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
           pip install pytest
+      - name: Check C99 toolchain and example
+        run: |
+          gcc --version
+          python -m experiments.example
       - name: Run tests
-        run: python -m pytest tests -v
+        env:
+          TRSD_T34_FULL: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && '1' || '0' }}
+        run: python -m pytest tests -v -rs
