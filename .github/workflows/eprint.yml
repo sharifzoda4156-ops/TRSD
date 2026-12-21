@@ -1,0 +1,40 @@
+name: ePrint PDF
+on:
+  push:
+    paths: ['docs/eprint/**', '.github/workflows/eprint.yml']
+  pull_request:
+    paths: ['docs/eprint/**', '.github/workflows/eprint.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pdf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended latexmk poppler-utils
+      - name: Build PDF
+        working-directory: docs/eprint
+        run: |
+          pdflatex -interaction=nonstopmode -halt-on-error trsd_v02_eprint.tex
+          bibtex trsd_v02_eprint
+          pdflatex -interaction=nonstopmode -halt-on-error trsd_v02_eprint.tex
+          pdflatex -interaction=nonstopmode -halt-on-error trsd_v02_eprint.tex
+      - name: Check log for unresolved references
+        working-directory: docs/eprint
+        run: |
+          ! grep -E "undefined|Citation .* undefined|There were undefined" trsd_v02_eprint.log
+          grep -c "Overfull" trsd_v02_eprint.log || true
+          pdfinfo trsd_v02_eprint.pdf | grep -E "Pages|File size"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trsd_v02_eprint
+          path: docs/eprint/trsd_v02_eprint.pdf

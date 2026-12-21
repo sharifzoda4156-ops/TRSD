@@ -544,11 +544,12 @@ typedef struct {
 } shake256x4_tcom_inc_t;
 
 static inline void shake256x4_tcom_inc_init(
-    shake256x4_tcom_inc_t *ctx, const uint8_t salt[16], uint8_t rep0
+    shake256x4_tcom_inc_t *ctx, const uint8_t salt[16], uint8_t rep0, uint32_t version
 ) {
     memset(ctx, 0, sizeof(*ctx));
     for (int lane = 0; lane < 4; lane++) {
         memcpy(ctx->buf[lane], "TRSD-ZK2-TCOM", 13);
+        ctx->buf[lane][7] = (uint8_t)('0' + version);
         memcpy(ctx->buf[lane] + 13, salt, 16);
         ctx->buf[lane][29] = (uint8_t)(rep0 + (uint8_t)lane);
         ctx->pos[lane] = 30U;
@@ -1359,12 +1360,26 @@ typedef struct {
     uint32_t k_min;
     uint32_t tau1;
     uint32_t half_leaves;
+    uint32_t version;   /* 2 = TZK2 (ids 11-13), 3 = TZK3 with VOLE check (ids 21-23) */
 } tzk2_profile_t;
+
+/* Absorb a 'TRSD-ZK2-...' label with the protocol version digit patched in at byte 7. */
+static void absorb_label_v(shake256_ctx_t *ctx, const char *label, size_t len, uint32_t version) {
+    uint8_t buf[16];
+    memcpy(buf, label, len);
+    buf[7] = (uint8_t)('0' + version);
+    shake256_absorb(ctx, buf, len);
+}
 
 static int get_profile(int profile_id, tzk2_profile_t *p) {
     memset(p, 0, sizeof(*p));
     p->profile_id = profile_id;
     p->w_grind = 4U;
+    p->version = 2U;
+    if (profile_id >= 21 && profile_id <= 23) {
+        p->version = 3U;
+        profile_id -= 10;
+    }
     if (profile_id == 11) {
         p->tau = 12U;
         for (uint32_t i = 0; i < 8; i++) p->depths[i] = 11U;
@@ -1481,7 +1496,7 @@ static inline void tcom_stream_init(
            prof->depths[4U * g] == prof->depths[4U * g + 1U] &&
            prof->depths[4U * g] == prof->depths[4U * g + 2U] &&
            prof->depths[4U * g] == prof->depths[4U * g + 3U]) {
-        shake256x4_tcom_inc_init(&ts->x4[g], salt, (uint8_t)(4U * g));
+        shake256x4_tcom_inc_init(&ts->x4[g], salt, (uint8_t)(4U * g), prof->version);
         g++;
     }
 #endif
@@ -1489,7 +1504,7 @@ static inline void tcom_stream_init(
     for (uint32_t i = 4U * g; i < prof->tau; i++) {
         uint8_t rep_b = (uint8_t)i;
         shake256_init(&ts->scalar[i]);
-        shake256_absorb(&ts->scalar[i], (const uint8_t *)"TRSD-ZK2-TCOM", 13);
+        absorb_label_v(&ts->scalar[i], "TRSD-ZK2-TCOM", 13, prof->version);
         shake256_absorb(&ts->scalar[i], salt, 16);
         shake256_absorb(&ts->scalar[i], &rep_b, 1);
     }
@@ -2309,6 +2324,49 @@ static inline void xor_bytes(uint8_t *dst, const uint8_t *src, size_t n) {
 /* 6. Public C API: trsd_tzk2_prove & trsd_tzk2_verify                       */
 /* ========================================================================= */
 
+#define TZK3_HEADER_LEN     107U
+#define TZK3_CHECK_BYTES    18U
+#define TZK3_CHECK_NIBBLES  36U
+#define TZK3_SK_PRF_LEN     32U
+
+/*
+ * TZK3 VOLE consistency hash (GF(2)-linear, 144-bit output):
+ *   H(x) = M * x[0 : main_bits]  XOR  x[main_bits : main_bits + 144],
+ * column t of M = bytes [18t, 18t+18) of SHAKE256("TRSD-ZK3-CHI" || h1).
+ * Hashes `count` vectors with byte stride `stride`; out = count * 18 bytes.
+ * Bit selection is mask-based (no secret-dependent branches or indices).
+ */
+static void vole_check_hash(
+    const uint8_t h1[32], size_t main_bits,
+    const uint8_t *vecs, size_t stride, size_t count, uint8_t *out
+) {
+    shake256_ctx_t ctx;
+    shake256_init(&ctx);
+    shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK3-CHI", 12);
+    shake256_absorb(&ctx, h1, 32);
+    shake256_finalize(&ctx);
+    memset(out, 0, count * TZK3_CHECK_BYTES);
+    uint8_t col[TZK3_CHECK_BYTES];
+    for (size_t t = 0; t < main_bits; t++) {
+        shake256_squeeze(&ctx, col, TZK3_CHECK_BYTES);
+        for (size_t k = 0; k < count; k++) {
+            uint8_t bit = (uint8_t)((vecs[k * stride + (t >> 3)] >> (t & 7U)) & 1U);
+            uint8_t mask = (uint8_t)(0U - bit);
+            uint8_t *o = out + k * TZK3_CHECK_BYTES;
+            for (size_t j = 0; j < TZK3_CHECK_BYTES; j++) {
+                o[j] ^= (uint8_t)(col[j] & mask);
+            }
+        }
+    }
+    size_t main_bytes = main_bits >> 3;
+    for (size_t k = 0; k < count; k++) {
+        for (size_t j = 0; j < TZK3_CHECK_BYTES; j++) {
+            out[k * TZK3_CHECK_BYTES + j] ^= vecs[k * stride + main_bytes + j];
+        }
+    }
+    ct_memzero(&ctx, sizeof(ctx));
+}
+
 typedef struct {
     uint8_t root_seed[16];
     gf128_t u_star0;
@@ -2335,6 +2393,7 @@ static int tzk2_grind_chal_bounded(
     uint16_t w_mask = (uint16_t)((1U << prof->w_grind) - 1U);
     uint8_t chal_in[49];
     memcpy(chal_in, "TRSD-ZK2-CHAL", 13);
+    chal_in[7] = (uint8_t)('0' + prof->version);
     memcpy(chal_in + 13, h2, 32);
 
     uint64_t limit = (uint64_t)max_ctr;
@@ -2384,28 +2443,33 @@ static int tzk2_grind_chal_bounded(
     return -6;
 }
 
-int trsd_tzk2_prove(
+static int tzk_prove_impl(
+    uint32_t version,
     int n, int R, int m,
     const uint8_t *seed_a,
     const uint8_t *y_nibbles,
     const uint8_t *w_nibbles,
+    const uint8_t *sk_prf,
     const uint8_t *msg, size_t msg_len,
     int profile_id,
     const uint8_t salt[16],
     uint8_t *proof_out, size_t proof_cap, size_t *proof_len_out
 ) {
     tzk2_profile_t prof;
-    if (n <= 0 || R <= 0 || m <= 0 || get_profile(profile_id, &prof) != 0) {
+    if (n <= 0 || R <= 0 || m <= 0 || get_profile(profile_id, &prof) != 0 ||
+        prof.version != version) {
         return -1;
     }
     size_t L = 3U * (size_t)R * (size_t)n;
-    size_t L_ext = L + 64U;
+    size_t L_vole = L + 64U;
+    size_t L_ext = L_vole + (version == 3U ? TZK3_CHECK_NIBBLES : 0U);
+    size_t header_len = (version == 3U) ? TZK3_HEADER_LEN : TZK2_HEADER_LEN;
     size_t wit_bytes = (L + 1U) / 2U;
     size_t tape_bytes = (L_ext + 1U) / 2U;
     size_t corr_len = (size_t)(prof.tau - 1U) * tape_bytes;
     size_t bavc_nodes_len = (size_t)prof.t_open * TZK2_SEED_LEN;
     size_t hid_coms_len = (size_t)prof.tau * TZK2_COM_LEN;
-    size_t expected_len = TZK2_HEADER_LEN + wit_bytes + corr_len + bavc_nodes_len + hid_coms_len;
+    size_t expected_len = header_len + wit_bytes + corr_len + bavc_nodes_len + hid_coms_len;
     if (proof_cap < expected_len) {
         return -2;
     }
@@ -2450,11 +2514,19 @@ int trsd_tzk2_prove(
     {
         shake256_ctx_t ctx;
         shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-ROOT", 13);
-        shake256_absorb(&ctx, salt, 16);
-        shake256_absorb(&ctx, inst_hash, 32);
-        shake256_absorb(&ctx, msg, msg_len);
-        shake256_absorb(&ctx, w_packed, wit_bytes);
+        absorb_label_v(&ctx, "TRSD-ZK2-ROOT", 13, version);
+        if (version == 3U) {
+            /* TZK3: root seed from an independent secret PRF key, not from the witness. */
+            shake256_absorb(&ctx, sk_prf, TZK3_SK_PRF_LEN);
+            shake256_absorb(&ctx, salt, 16);
+            shake256_absorb(&ctx, inst_hash, 32);
+            shake256_absorb(&ctx, msg, msg_len);
+        } else {
+            shake256_absorb(&ctx, salt, 16);
+            shake256_absorb(&ctx, inst_hash, 32);
+            shake256_absorb(&ctx, msg, msg_len);
+            shake256_absorb(&ctx, w_packed, wit_bytes);
+        }
         shake256_finalize(&ctx);
         shake256_squeeze(&ctx, root_seed, 16);
         ct_memzero(&ctx, sizeof(ctx));
@@ -2602,7 +2674,7 @@ int trsd_tzk2_prove(
     {
         shake256_ctx_t ctx;
         shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-CROOT", 14);
+        absorb_label_v(&ctx, "TRSD-ZK2-CROOT", 14, version);
         shake256_absorb(&ctx, tree_com_hashes, (size_t)prof.tau * 32U);
         shake256_finalize(&ctx);
         shake256_squeeze(&ctx, com_root, 32);
@@ -2632,7 +2704,7 @@ int trsd_tzk2_prove(
     {
         shake256_ctx_t ctx;
         shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-H1", 11);
+        absorb_label_v(&ctx, "TRSD-ZK2-H1", 11, version);
         shake256_absorb(&ctx, inst_hash, 32);
         shake256_absorb(&ctx, msg, msg_len);
         shake256_absorb(&ctx, salt, 16);
@@ -2650,7 +2722,31 @@ int trsd_tzk2_prove(
     }
 
     /* 7. Constant-time VOLE extension assembly & degree-3 QuickSilver coefficients */
-    assemble_ext_vector_ct(v_planes, tape_bytes, L_ext, V_ext);
+    /* 6b. TZK3 VOLE consistency check: u~ = H(u0), V~_p = H(v_p), h_V = SHAKE(V~) */
+    uint8_t u_tilde[TZK3_CHECK_BYTES];
+    uint8_t h_v[32];
+    if (version == 3U) {
+        uint8_t *v_tilde = (uint8_t *)malloc(128U * TZK3_CHECK_BYTES);
+        if (!v_tilde) {
+            rc = -3;
+            goto cleanup;
+        }
+        vole_check_hash(h1, 4U * L_vole, u0, tape_bytes, 1U, u_tilde);
+        vole_check_hash(h1, 4U * L_vole, v_planes, tape_bytes, 128U, v_tilde);
+        shake256_ctx_t ctx;
+        shake256_init(&ctx);
+        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK3-HV", 11);
+        shake256_absorb(&ctx, v_tilde, 128U * TZK3_CHECK_BYTES);
+        shake256_finalize(&ctx);
+        shake256_squeeze(&ctx, h_v, 32);
+        ct_memzero(&ctx, sizeof(ctx));
+        ct_memzero(v_tilde, 128U * TZK3_CHECK_BYTES);
+        free(v_tilde);
+        CT_DECLASSIFY(u_tilde, sizeof(u_tilde)); /* masked by the hiding block r: public */
+        CT_DECLASSIFY(h_v, sizeof(h_v));
+    }
+
+    assemble_ext_vector_ct(v_planes, tape_bytes, L_vole, V_ext);
 
     for (unsigned int s = 0; s < 32U; s++) {
         size_t idx0 = L + (size_t)s;
@@ -2679,8 +2775,12 @@ int trsd_tzk2_prove(
     /* 8. Fiat-Shamir H2 -> bounded lightweight grinding over CHAL (w_grind + T_open) */
     uint8_t h2[32];
     shake256_init(&sec.h2_ctx);
-    shake256_absorb(&sec.h2_ctx, (const uint8_t *)"TRSD-ZK2-H2", 11);
+    absorb_label_v(&sec.h2_ctx, "TRSD-ZK2-H2", 11, version);
     shake256_absorb(&sec.h2_ctx, h1, 32);
+    if (version == 3U) {
+        shake256_absorb(&sec.h2_ctx, u_tilde, TZK3_CHECK_BYTES);
+        shake256_absorb(&sec.h2_ctx, h_v, 32);
+    }
     shake256_absorb(&sec.h2_ctx, sec.A0_b, 16);
     shake256_absorb(&sec.h2_ctx, A1_b, 16);
     shake256_absorb(&sec.h2_ctx, A2_b, 16);
@@ -2701,13 +2801,16 @@ int trsd_tzk2_prove(
 
     /* 9. Serialize fixed-length TZK2 proof */
     size_t pos = 0;
-    memcpy(proof_out + pos, "TZK2", 4); pos += 4;
+    memcpy(proof_out + pos, version == 3U ? "TZK3" : "TZK2", 4); pos += 4;
     proof_out[pos++] = (uint8_t)prof.profile_id;
     memcpy(proof_out + pos, salt, 16); pos += 16;
     store_be32(proof_out + pos, ctr); pos += 4;
     memcpy(proof_out + pos, A1_b, 16); pos += 16;
     memcpy(proof_out + pos, A2_b, 16); pos += 16;
     memcpy(proof_out + pos, h2, 32); pos += 32;
+    if (version == 3U) {
+        memcpy(proof_out + pos, u_tilde, TZK3_CHECK_BYTES); pos += TZK3_CHECK_BYTES;
+    }
     memcpy(proof_out + pos, d_bytes, wit_bytes); pos += wit_bytes;
     memcpy(proof_out + pos, corrs, corr_len); pos += corr_len;
 
@@ -2752,32 +2855,68 @@ cleanup:
     return rc;
 }
 
-int trsd_tzk2_verify(
+int trsd_tzk2_prove(
+    int n, int R, int m,
+    const uint8_t *seed_a,
+    const uint8_t *y_nibbles,
+    const uint8_t *w_nibbles,
+    const uint8_t *msg, size_t msg_len,
+    int profile_id,
+    const uint8_t salt[16],
+    uint8_t *proof_out, size_t proof_cap, size_t *proof_len_out
+) {
+    return tzk_prove_impl(2U, n, R, m, seed_a, y_nibbles, w_nibbles, NULL, msg, msg_len,
+                          profile_id, salt, proof_out, proof_cap, proof_len_out);
+}
+
+/* TZK3 prover (profiles 21-23): TZK2 + VOLE consistency check + root seed from sk_prf. */
+int trsd_tzk3_prove(
+    int n, int R, int m,
+    const uint8_t *seed_a,
+    const uint8_t *y_nibbles,
+    const uint8_t *w_nibbles,
+    const uint8_t sk_prf[32],
+    const uint8_t *msg, size_t msg_len,
+    int profile_id,
+    const uint8_t salt[16],
+    uint8_t *proof_out, size_t proof_cap, size_t *proof_len_out
+) {
+    if (sk_prf == NULL) {
+        return -1;
+    }
+    return tzk_prove_impl(3U, n, R, m, seed_a, y_nibbles, w_nibbles, sk_prf, msg, msg_len,
+                          profile_id, salt, proof_out, proof_cap, proof_len_out);
+}
+
+static int tzk_verify_impl(
+    uint32_t version,
     int n, int R, int m,
     const uint8_t *seed_a,
     const uint8_t *y_nibbles,
     const uint8_t *msg, size_t msg_len,
     const uint8_t *proof, size_t proof_len
 ) {
-    if (n <= 0 || R <= 0 || m <= 0 || proof_len < TZK2_HEADER_LEN) {
+    size_t header_len = (version == 3U) ? TZK3_HEADER_LEN : TZK2_HEADER_LEN;
+    if (n <= 0 || R <= 0 || m <= 0 || proof_len < header_len) {
         return 0;
     }
-    if (memcmp(proof, "TZK2", 4) != 0) {
+    if (memcmp(proof, version == 3U ? "TZK3" : "TZK2", 4) != 0) {
         return 0;
     }
     tzk2_profile_t prof;
-    if (get_profile((int)proof[4], &prof) != 0) {
+    if (get_profile((int)proof[4], &prof) != 0 || prof.version != version) {
         return 0;
     }
 
     size_t L = 3U * (size_t)R * (size_t)n;
-    size_t L_ext = L + 64U;
+    size_t L_vole = L + 64U;
+    size_t L_ext = L_vole + (version == 3U ? TZK3_CHECK_NIBBLES : 0U);
     size_t wit_bytes = (L + 1U) / 2U;
     size_t tape_bytes = (L_ext + 1U) / 2U;
     size_t corr_len = (size_t)(prof.tau - 1U) * tape_bytes;
     size_t bavc_nodes_len = (size_t)prof.t_open * TZK2_SEED_LEN;
     size_t hid_coms_len = (size_t)prof.tau * TZK2_COM_LEN;
-    size_t expected_len = TZK2_HEADER_LEN + wit_bytes + corr_len + bavc_nodes_len + hid_coms_len;
+    size_t expected_len = header_len + wit_bytes + corr_len + bavc_nodes_len + hid_coms_len;
     if (proof_len != expected_len) {
         return 0;
     }
@@ -2787,7 +2926,8 @@ int trsd_tzk2_verify(
     const uint8_t *A1_b = proof + 25;
     const uint8_t *A2_b = proof + 41;
     const uint8_t *h2   = proof + 57;
-    const uint8_t *d_bytes = proof + TZK2_HEADER_LEN;
+    const uint8_t *u_tilde = proof + TZK2_HEADER_LEN; /* TZK3 only */
+    const uint8_t *d_bytes = proof + header_len;
     const uint8_t *corrs_bytes = d_bytes + wit_bytes;
     const uint8_t *bavc_nodes_bytes = corrs_bytes + corr_len;
     const uint8_t *hid_coms_bytes = bavc_nodes_bytes + bavc_nodes_len;
@@ -2796,6 +2936,7 @@ int trsd_tzk2_verify(
     uint8_t chal_in[49];
     uint8_t chal_raw[18];
     memcpy(chal_in, "TRSD-ZK2-CHAL", 13);
+    chal_in[7] = (uint8_t)('0' + version);
     memcpy(chal_in + 13, h2, 32);
     store_be32(chal_in + 45, ctr);
     {
@@ -3065,10 +3206,54 @@ int trsd_tzk2_verify(
     {
         shake256_ctx_t ctx;
         shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-CROOT", 14);
+        absorb_label_v(&ctx, "TRSD-ZK2-CROOT", 14, version);
         shake256_absorb(&ctx, tree_com_hashes, (size_t)prof.tau * 32U);
         shake256_finalize(&ctx);
         shake256_squeeze(&ctx, com_root, 32);
+    }
+
+    uint8_t inst_hash[32];
+    compute_instance_digest(n, R, m, seed_a, y_nibbles, inst_hash);
+
+    /* 5. Recompute H1 */
+    uint8_t h1[32];
+    {
+        shake256_ctx_t ctx;
+        shake256_init(&ctx);
+        absorb_label_v(&ctx, "TRSD-ZK2-H1", 11, version);
+        shake256_absorb(&ctx, inst_hash, 32);
+        shake256_absorb(&ctx, msg, msg_len);
+        shake256_absorb(&ctx, salt, 16);
+        shake256_absorb(&ctx, com_root, 32);
+        shake256_absorb(&ctx, corrs_bytes, corr_len);
+        shake256_absorb(&ctx, d_bytes, wit_bytes);
+        shake256_finalize(&ctx);
+        shake256_squeeze(&ctx, h1, 32);
+    }
+
+    /* 5b. TZK3 VOLE consistency check: V~_p = H(q_p) XOR delta_p * u~, h_V = SHAKE(V~) */
+    uint8_t h_v[32];
+    if (version == 3U) {
+        uint8_t *v_tilde = (uint8_t *)malloc(128U * TZK3_CHECK_BYTES);
+        if (!v_tilde) {
+            valid = -1;
+            goto done;
+        }
+        vole_check_hash(h1, 4U * L_vole, q_planes, tape_bytes, 128U, v_tilde);
+        for (size_t pl = 0; pl < 128U; pl++) {
+            uint64_t bit = (pl < 64U) ? ((delta.lo >> pl) & 1ULL) : ((delta.hi >> (pl - 64U)) & 1ULL);
+            uint8_t mask = (uint8_t)(0U - (uint8_t)bit);
+            for (size_t j = 0; j < TZK3_CHECK_BYTES; j++) {
+                v_tilde[pl * TZK3_CHECK_BYTES + j] ^= (uint8_t)(u_tilde[j] & mask);
+            }
+        }
+        shake256_ctx_t ctx;
+        shake256_init(&ctx);
+        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK3-HV", 11);
+        shake256_absorb(&ctx, v_tilde, 128U * TZK3_CHECK_BYTES);
+        shake256_finalize(&ctx);
+        shake256_squeeze(&ctx, h_v, 32);
+        free(v_tilde);
     }
 
     /* Assemble Q_ext and immediately release q_planes / BAVC scratch to keep peak RAM < 32 KB */
@@ -3077,7 +3262,7 @@ int trsd_tzk2_verify(
         valid = -1;
         goto done;
     }
-    assemble_ext_vector_ct(q_planes, tape_bytes, L_ext, Q_ext);
+    assemble_ext_vector_ct(q_planes, tape_bytes, L_vole, Q_ext);
     free(q_planes); q_planes = NULL;
     free(cur_tape); cur_tape = NULL;
     free(aes_in);   aes_in = NULL;
@@ -3091,24 +3276,7 @@ int trsd_tzk2_verify(
         goto done;
     }
 
-    uint8_t inst_hash[32];
-    compute_instance_digest(n, R, m, seed_a, y_nibbles, inst_hash);
-
-    /* 5. Recompute H1 -> gamma -> fold A & y */
-    uint8_t h1[32];
-    {
-        shake256_ctx_t ctx;
-        shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-H1", 11);
-        shake256_absorb(&ctx, inst_hash, 32);
-        shake256_absorb(&ctx, msg, msg_len);
-        shake256_absorb(&ctx, salt, 16);
-        shake256_absorb(&ctx, com_root, 32);
-        shake256_absorb(&ctx, corrs_bytes, corr_len);
-        shake256_absorb(&ctx, d_bytes, wit_bytes);
-        shake256_finalize(&ctx);
-        shake256_squeeze(&ctx, h1, 32);
-    }
+    /* 5c. gamma -> fold A & y */
     derive_gamma(h1, m, gamma);
     gf128_t y_tilde;
     if (fold_public_tensor(n, m, seed_a, y_nibbles, gamma, C_tensor, &y_tilde) != 0) {
@@ -3153,8 +3321,12 @@ int trsd_tzk2_verify(
     {
         shake256_ctx_t ctx;
         shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-H2", 11);
+        absorb_label_v(&ctx, "TRSD-ZK2-H2", 11, version);
         shake256_absorb(&ctx, h1, 32);
+        if (version == 3U) {
+            shake256_absorb(&ctx, u_tilde, TZK3_CHECK_BYTES);
+            shake256_absorb(&ctx, h_v, 32);
+        }
         shake256_absorb(&ctx, a0_b, 16);
         shake256_absorb(&ctx, A1_b, 16);
         shake256_absorb(&ctx, A2_b, 16);
@@ -3172,6 +3344,27 @@ done:
     free(q_planes); free(cur_tape); free(aes_in); free(aes_out);
     free(gamma); free(C_tensor); free(Q_ext); free(Q_wit);
     return valid;
+}
+
+int trsd_tzk2_verify(
+    int n, int R, int m,
+    const uint8_t *seed_a,
+    const uint8_t *y_nibbles,
+    const uint8_t *msg, size_t msg_len,
+    const uint8_t *proof, size_t proof_len
+) {
+    return tzk_verify_impl(2U, n, R, m, seed_a, y_nibbles, msg, msg_len, proof, proof_len);
+}
+
+/* TZK3 verifier (profiles 21-23). Returns 1 valid, 0 invalid, negative on allocation error. */
+int trsd_tzk3_verify(
+    int n, int R, int m,
+    const uint8_t *seed_a,
+    const uint8_t *y_nibbles,
+    const uint8_t *msg, size_t msg_len,
+    const uint8_t *proof, size_t proof_len
+) {
+    return tzk_verify_impl(3U, n, R, m, seed_a, y_nibbles, msg, msg_len, proof, proof_len);
 }
 
 /* ========================================================================= */

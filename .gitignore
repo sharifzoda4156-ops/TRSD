@@ -17,3 +17,5 @@ docs/eprint/*.fls
 docs/eprint/*.fdb_latexmk
 docs/eprint/*.synctex.gz
 docs/eprint/*.pdf
+rust/target/
+rust/Cargo.lock
