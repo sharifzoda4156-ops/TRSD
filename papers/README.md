@@ -33,3 +33,9 @@ Ron Shaw, Neil Gordon, Hans Havlicek. [Aspects of the Segre variety S₁,₁,₁
 - V. Bhargava, L. J. Schulman, S. Sivan (2026), *An Algorithmic Proof of Kruskal's Tensor Decomposition Theorem*, ICALP 2026 ([DOI 10.4230/LIPIcs.ICALP.2026.31](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ICALP.2026.31)). Конструктивное разложение известного тензора в области Крускала ($k_1 + k_2 + k_3 \ge 2R + 2$, т.е. $R < 3n/2$) за время $n^{O(\min k_i)}$.
 - *Tensor Decomposition for Non-Clifford Gate Minimization* (2026, [arXiv:2602.15285v2](https://arxiv.org/abs/2602.15285)). Эвристики разложения явно заданных симметричных тензоров над $\mathbb{F}_2$ (неприменимо к скрытому тензору TRSD v0.2). [Анализ в T22](../docs/T22.md).
 
+## Дополнение T23
+
+- K. Yang, P. Sarkar, C. Weng, X. Wang (2021), *QuickSilver: Efficient and Affordable Zero-Knowledge Proofs for Circuits and Polynomials over Any Field*, ACM CCS 2021, pp. 2986–3001. Полиномиальная проверка степени $d$ по аутентифицированным долям sVOLE (основа стратегии S4).
+- C. Baum, L. Braun, C. Delpech de Saint Guilhem, M. Klooß, E. Orsini, L. Roy, P. Scholl (2023), *Publicly Verifiable Zero-Knowledge and Post-Quantum Signatures From VOLE-in-the-Head*, CRYPTO 2023, pp. 581–615 ([IACR ePrint 2023/996](https://eprint.iacr.org/2023/996)). Преобразование Small-Field VOLEitH (GGM-деревья + Фиат–Шамир) для публично проверяемого ZK. [Применение в T23](../docs/T23.md).
+
+
