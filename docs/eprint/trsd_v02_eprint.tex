@@ -1,0 +1,616 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Fq}{\mathbb{F}_q}
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\Fsixteen}{\mathbb{F}_{16}}
+\newcommand{\Fext}{\mathbb{F}_{2^{128}}}
+\newcommand{\vecop}{\mathrm{vec}}
+\newcommand{\dof}{\mathrm{dof}}
+\newcommand{\pk}{\mathsf{pk}}
+\newcommand{\sk}{\mathsf{sk}}
+\newcommand{\KeyGen}{\mathsf{KeyGen}}
+\newcommand{\Sign}{\mathsf{Sign}}
+\newcommand{\Verify}{\mathsf{Verify}}
+\newcommand{\TZKone}{\texttt{TZK1}}
+\newcommand{\TZKtwo}{\texttt{TZK2}}
+\newcommand{\TRSD}{\textsf{TRSD}}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\title{\textbf{Tensor Rank Syndrome Decoding (\TRSD{} v0.2):\\
+Structural Cryptanalysis of the Pure-Cubic Corridor,\\
+Direct Degree-3 One-Tree VOLEitH Proofs, and a Research Signature Prototype}}
+
+\author{TRSD Research Project (\texttt{sharifzoda4156-ops})\\
+\small\url{https://github.com/sharifzoda4156-ops/TRSD}\\
+\small Release \texttt{v0.2.0} $\cdot$ Apache License 2.0}
+
+\date{December 21, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a self-contained study of \emph{Tensor Rank Syndrome Decoding} (\TRSD{}), the problem of finding a low-CP-rank 3-tensor $T = \sum_{a=1}^{R} u_a \otimes v_a \otimes w_a \in \Fq^{n \times n \times n}$ satisfying noiseless random linear measurements $A \cdot \vecop(T) = y \in \Fq^m$ over a finite field $\Fq$. Throughout this work we rigorously separate three distinct computational problems: (i)~\emph{Any-Witness Search}, (ii)~\emph{Tensor Recovery}, and (iii)~\emph{Known-Tensor Decomposition}.
+
+First, we prove a \emph{Gaussian Layered Reduction} theorem showing that under scaling calibration $u_{a,0} = v_{a,0} = 1$, the $n^3$ tensor coordinates stratify into $D_3 = (n-1)^2 n$ cubic, $D_2 = 2(n-1)n$ quadratic, and $D_1 = n$ linear coordinates. Whenever $m > D_3$, Gaussian elimination on $A$ extracts $m_2 = \min(m - D_3, D_2)$ pure quadratic equations, closing naive small-$n$ parameters such as $(n=7, R=14)$. This motivates the \emph{pure-cubic corridor} of \TRSD{}~v0.2: $n \ge 8$, $2n \le R < n^2/3$, $\dof = R(3n-2) \le m < D_3$, with reference point $(\Fsixteen, n=8, R=16, m=360)$ yielding a $212$-byte public key and $192$-byte raw witness.
+
+Second, we summarize algebraic, rank-based, combinatorial, and quantum cryptanalysis of the corridor, combining symbolic computations (\texttt{msolve}~0.10.1, \texttt{Singular}~4.4.1) with exact structural proofs: Koszul--Young and degree-2 nonlinear flattening barriers (with $K_{\mathrm{lin}} = 11\,780$ on hidden $T(x)$), exact $S_1^e$ cancellation in BJMM-2 representation search ($\ge 2^{509.5}$), a closed-form factored Macaulay column count $C_{\mathrm{blkTri}}(n,R;a,b,c)$, and exact cross-block syzygy theorems on the boundary $m = D_3$ ($R \in \{2,3\}$) that vanish for $m < D_3$ and $R \ge 4$.
+
+Third, we design and implement \TZKtwo{}, a direct degree-3 VOLE-in-the-Head NIZK protocol over $\Fsixteen \hookrightarrow \Fext$ using an interleaved One-Tree Batch All-but-One Vector Commitment (BAVC) instantiated with domain-separated \texttt{AES-128-CTR/MMO} and \texttt{SHAKE-256}. Across all three parameter profiles, \TZKtwo{} achieves $\mathrm{ROM}_\Delta = 130.42$ bits and conservative $\mathrm{QROM}_\Delta = 128.42$ bits of soundness with proof sizes $3\,849$--$4\,841$ bytes. On top of \TZKtwo{}, we specify the research signature interface \texttt{TRSD-SIG-v1} (\texttt{KeyGen}, \texttt{Sign}, \texttt{Verify}) and formalize its QROM EUF-CMA security experiment as a conditional reduction together with an explicit list of four open proof obligations.
+
+Fourth, we report four-way byte-for-byte known-answer test (KAT) interoperability across pure Python stdlib, portable constant-time bitsliced C99, hardware-accelerated C99 (\texttt{AES-NI}+\texttt{PCLMULQDQ}+\texttt{AVX2}), and an independent Rust verifier. Raw \TZKtwo{} timings on \texttt{tzk2-fast} reach $8.57 / 6.97$~ms (prove/verify) on Intel Xeon at 2.30~GHz with hardware acceleration, alongside cross-architecture portable C99 \texttt{Verify} benchmarks on AMD EPYC, Intel x86-64, and ARM64 runners. Finally, we compare \TRSD{}~v0.2 against NIST PQC Additional Signatures Round~2 candidates and NIST IR~8610, and publish a blind challenge ladder ($n = 3 \dots 9$) with verifiable \TZKone{} existence proofs to invite independent external cryptanalysis.
+
+\medskip
+\noindent\textbf{Research-Grade Disclaimer.}
+\emph{This manuscript documents an open academic research project and is strictly \textbf{research-grade only}. Average-case computational hardness of \TRSD{}~v0.2 is \textbf{not proven}; no independent external cryptanalysis has yet been conducted; the QROM EUF-CMA security proof for \texttt{TRSD-SIG-v1} is \textbf{incomplete} (four explicit obligations remain open); and our static constant-time audit plus basic timing check do \textbf{not} substitute for formal side-channel verification (\texttt{dudect}/\texttt{ctgrind}, assembly audit, masking) or production security review. Do not deploy this prototype to protect real data.}
+
+\medskip
+\noindent\textbf{Keywords:} Post-Quantum Cryptography $\cdot$ Tensor Rank Syndrome Decoding $\cdot$ Multilinear Algebra $\cdot$ VOLE-in-the-Head $\cdot$ One-Tree BAVC $\cdot$ Zero-Knowledge Proofs $\cdot$ Cryptanalytic Challenges
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{Introduction and Literature Positioning}
+\label{sec:intro}
+%======================================================================
+
+Post-quantum signature standardization has highlighted the value of diverse hardness assumptions beyond structured lattices~\cite{FIPS204} and hash functions~\cite{FIPS205}. In the NIST Post-Quantum Cryptography (PQC) Additional Digital Signatures process~\cite{NISTIR8610}, zero-knowledge proof-of-knowledge paradigms---specifically MPC-in-the-Head (MPCitH), Threshold-Computation-in-the-Head (TCitH), and VOLE-in-the-Head (VOLEitH)~\cite{QuickSilver21,VOLEitH23}---have enabled compact signatures from symmetric primitives (\textsf{FAEST}~\cite{FAESTv2}), multivariate quadratic equations (\textsf{MQOM}~\cite{MQOMv2}), coding syndrome decoding (\textsf{SDitH}~\cite{SDitHv2}), permuted kernels (\textsf{PERK}~\cite{PERKv2}), and matrix MinRank (\textsf{Mirath}~\cite{Mirathv2}).
+
+A natural mathematical question is whether moving from order-2 matrices (MinRank) to order-3 tensors under random noiseless linear projections---a problem we refer to as \emph{Tensor Rank Syndrome Decoding} (\TRSD{})---yields a structurally sound hardness candidate compatible with direct degree-3 VOLEitH proofs. Answering this responsibly requires separating wishful design from verifiable mathematics: one must distinguish problem variants, identify structural weaknesses early, benchmark honestly against state-of-the-art Round~2 schemes, and publish blind cryptanalytic challenges rather than asserting unproven security.
+
+\subsection{Three Distinct Problems}
+To prevent invalid transfers of hardness or uniqueness conclusions, we strictly separate three problems over a finite field $\Fq$:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Any-Witness Search:} Given $(A, y)$ with $A \in \Fq^{m \times n^3}$ and $y \in \Fq^m$, find \emph{any} witness $W' = \{(u'_a, v'_a, w'_a)\}_{a=1}^{R}$ such that $A \cdot \vecop(T(W')) = y$. This is the relation relevant to zero-knowledge proofs of knowledge and potential signatures.
+  \item \textbf{Tensor Recovery:} Given $(A, y)$ generated from a planted tensor $T(W)$, recover the exact planted tensor $T' = T(W)$.
+  \item \textbf{Known-Tensor Decomposition:} Given the full explicit tensor $T \in \Fq^{n \times n \times n}$, find a CP decomposition $W$ of rank $\le R$ such that $T(W) = T$.
+\end{enumerate}
+
+\subsection{Positioning in Prior Work}
+Deciding CP-rank of an explicit 3-tensor over a finite field is NP-complete in the worst case~\cite{Hastad90}. Information-theoretic recovery of a low-rank order-$d$ tensor from random linear measurements over $\Fq$ was studied by Emad and Milenkovic~\cite{EmadMilenkovic11} under a uniform distribution on tensors of rank $\le r$, extending matrix rank minimization over finite fields~\cite{TanBalzanoDraper12}. In contrast to~\cite{EmadMilenkovic11}, our setting uses random \emph{factors} (inducing a non-uniform tensor distribution with exact orbit multiplicities~\cite{ShawGordonHavlicek12}) and targets \emph{Any-Witness Search} rather than Tensor Recovery.
+
+Other adjacent works differ in essential structural respects:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Known-tensor or coordinate-projection settings:} Yang~\cite{Yang24} studies explicit tensors or tensor completion (axis-aligned coordinate projections, not dense random linear measurements). Recent algorithmic breakthroughs on overcomplete tensor decomposition via Koszul--Young flattenings~\cite{KothariMoitraWein25}, decomposition beyond uniqueness~\cite{KoiranOliveira25}, and algorithmic Kruskal decomposition~\cite{BhargavaSchulmanSivan26} operate on \emph{explicitly known} tensors $T$ and/or below rank thresholds $R < 2n$ or $R < 3n/2$.
+  \item \textbf{Structured code or algebraic trapdoors:} Kopparty and Potukuchi~\cite{KoppartyPotukuchi18} study Reed--Muller syndrome decoding with structured code constraints; Narayanan~\cite{Narayanan25} proposed trapdoor multilinear maps with hidden structure (whose primary security claim was subsequently retracted by the author); Liu, Qiao, Tang, and Zhang~\cite{LiuQiaoTangZhang26} study planted isotropic subspaces in alternating bilinear forms.
+\end{itemize}
+Across our literature survey (Stages~T01 and T22 in the repository), we did not find an exact prior cryptographic instantiation of unstructured random linear measurements of an overcomplete ($R \ge 2n$) 3-tensor in the pure-cubic regime $m < D_3$. Nevertheless, we emphasize explicitly that \emph{the absence of prior publications proves neither novelty nor cryptographic hardness}.
+
+\subsection{Contributions and Organization}
+This preprint consolidates Stages~T01--T37 of the open-source \TRSD{} repository at release \texttt{v0.2.0}:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Section~\ref{sec:model}:} Formal definition of \TRSD{}~v0.2, symmetries, Kruskal uniqueness failure, independent SageMath verification, and the pure-cubic corridor.
+  \item \textbf{Section~\ref{sec:cryptanalysis}:} Structural cryptanalysis---Gaussian Layered Reduction, linear/nonlinear flattening barriers, MitM/BJMM-2 exact cancellation, quantum search, and block-trilinear Macaulay/Hilbert analysis with \texttt{msolve} and \texttt{Singular}.
+  \item \textbf{Section~\ref{sec:tzk2}:} The \TZKtwo{} direct degree-3 VOLEitH proof system with interleaved One-Tree BAVC, \texttt{AES-128-CTR/MMO}, and strict $\ge 128$-bit ROM and conservative QROM soundness.
+  \item \textbf{Section~\ref{sec:signature}:} The \texttt{TRSD-SIG-v1} signature contract (\texttt{KeyGen}, \texttt{Sign}, \texttt{Verify}) and QROM EUF-CMA proof framework, including the proven message-binding injectivity lemma, conditional theorem, and four open proof obligations.
+  \item \textbf{Section~\ref{sec:impl}:} Constant-time C99 design (Boyar--Peralta bitsliced AES and \texttt{AES-NI}, \texttt{PCLMULQDQ}, \texttt{AVX2}), four-way KAT interoperability including an independent Rust verifier, and reproducible single-host and cross-architecture benchmarks.
+  \item \textbf{Section~\ref{sec:nist}:} Primary-source comparison with NIST PQC Additional Signatures Round~2 candidates and NIST IR~8610.
+  \item \textbf{Section~\ref{sec:challenges}--\ref{sec:limitations}:} The blind challenge ladder ($n = 3 \dots 9$) and an explicit summary of research-grade limitations, open problems, and artifact reproducibility.
+\end{itemize}
+
+%======================================================================
+\section{Formal Problem Definition: \TRSD{} v0.2 and the Pure-Cubic Corridor}
+\label{sec:model}
+%======================================================================
+
+\subsection{Direct Model and Coordinate Ordering}
+Let $\Fq$ be a finite field. In \TRSD{}~v0.2, we officially support prime fields $\Fp$ and the binary extension field $\Fsixteen = \mathbb{F}_2[x]/(x^4 + x + 1)$ with nibble packing $\mathrm{Pack}([x_0, x_1, \dots])$ storing $x_{2i} + 16 x_{2i+1}$ in byte $i$. Fix integers $n \ge 2$, $R \ge 1$, and $m \ge 1$.
+
+\begin{definition}[\TRSD{}~v0.2 Witness, Tensor, and Syndrome]
+A witness is an ordered $R$-tuple of triples of vectors
+\[
+  W = \bigl\{(u_a, v_a, w_a)\bigr\}_{a=1}^{R}, \qquad u_a, v_a, w_a \in \Fq^n,
+\]
+defining the order-3 tensor $T(W) \in \Fq^{n \times n \times n}$ via
+\[
+  T(W) = \sum_{a=1}^{R} u_a \otimes v_a \otimes w_a, \qquad
+  T_{i,j,k} = \sum_{a=1}^{R} u_{a,i}\, v_{a,j}\, w_{a,k}, \quad 0 \le i,j,k < n.
+\]
+The vectorization $\vecop(T) \in \Fq^{n^3}$ uses lexicographic index $\mathrm{idx}(i,j,k) = i n^2 + j n + k$. Given a $32$-byte public seed $\mathrm{seed}_A$, the measurement matrix $A \in \Fq^{m \times n^3}$ is expanded deterministically via streaming \texttt{SHAKE-256} (avoiding storage of $A$ in the public key), and the syndrome is
+\[
+  y = A \cdot \vecop(T(W)) \in \Fq^m.
+\]
+\end{definition}
+
+All direct forward computations across $\mathbb{F}_2, \mathbb{F}_3, \mathbb{F}_5, \Fsixteen, \mathbb{F}_{251}$ were independently verified without importing project code in SageMath~10.10 (Stage~T02) and SageMath~10.8.17 (Stage~T20, covering all four public v0.2 fixtures including full $360$-coordinate corridor instances at $n = 8$).
+
+\subsection{Symmetries, Multiplicities, and Uniqueness Boundaries}
+For every witness $W$ with nonzero factors, two trivial symmetry groups leave $T(W)$ invariant:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \emph{Term permutations} $S_R$ (order $R!$) permuting the $R$ rank-1 summands;
+  \item \emph{Reciprocal factor scaling} $(c_a u_a, d_a v_a, (c_a d_a)^{-1} w_a)$ for $c_a, d_a \in \Fq^\times$ (order $(q-1)^{2R}$).
+\end{enumerate}
+Hence a generic rank-1 term has $3n - 2$ essential degrees of freedom, and $R$ terms have
+\[
+  \dof(n, R) := R(3n - 2).
+\]
+
+We carefully distinguish \emph{tensor uniqueness} from \emph{CP-decomposition uniqueness}:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Tensor uniqueness (information-theoretic):} For independent uniform rows of $A$, the expected number of extraneous tensors of rank $\le R$ colliding with $y$ satisfies $\mathbb{E}[\#\mathrm{extra}] \le |\mathcal{S}_{n,R}| \cdot q^{-m} \le q^{\dof - m}$, which decays exponentially once $m > \dof$. Information-theoretic uniqueness does \emph{not} imply computational hardness.
+  \item \textbf{CP-decomposition uniqueness (Kruskal's theorem):} Over an arbitrary field~\cite{Rhodes09}, a CP decomposition is essentially unique if $k_1 + k_2 + k_3 \ge 2R + 2$, where $k_\ell \le n$ are the Kruskal ranks of the factor matrices. In the overcomplete regime $R \ge 2n$, we have $k_1 + k_2 + k_3 \le 3n < 4n + 2 \le 2R + 2$, so \emph{Kruskal's sufficient condition never holds in our corridor}. Moreover, sampling random factors induces a non-uniform distribution over tensors; on $(n=2, R=2)$ over $\mathbb{F}_2$ and $\mathbb{F}_3$, exact multiplicities were enumerated and derived analytically from the orbit classification of the Segre variety $\mathcal{S}_{1,1,1}(2)$~\cite{ShawGordonHavlicek12}.
+\end{itemize}
+
+\subsection{The Pure-Cubic Corridor of \TRSD{} v0.2}
+Anticipating Theorem~\ref{thm:layered} below, let $D_3 := (n-1)^2 n$ and $K := n^3 - m = \dim \ker(A)$ (for full-rank $A$). A valid parameter point $(q, n, R, m)$ in the \TRSD{}~v0.2 pure-cubic corridor (\texttt{check\_corridor\_v02} in \texttt{src/trsd\_v02.py}) satisfies five simultaneous constraints:
+\begin{align}
+  &n \ge 8, \label{eq:cor-n}\\
+  &2n \le R < n^2 / 3, \label{eq:cor-R}\\
+  &\dof = R(3n-2) \le m < D_3 = (n-1)^2 n, \label{eq:cor-m}\\
+  &K \log_2 q = (n^3 - m)\log_2 q \ge 256, \label{eq:cor-K}\\
+  &\lceil R/2 \rceil (3n-2)\log_2 q \ge 128. \label{eq:cor-mitm}
+\end{align}
+Condition~\eqref{eq:cor-n} follows because at $n = 7$ and $R = 2n = 14$, $\dof = 266 > D_3 = 252$, leaving the pure-cubic interval $[\dof, D_3)$ empty. Condition~\eqref{eq:cor-R} places $R$ strictly above the Koszul--Young $2n$ barrier~\cite{LandsbergOttaviani13,KothariMoitraWein25} yet below the generic tensor rank $\approx n^2/3$. Condition~\eqref{eq:cor-m} avoids both the Gaussian quadratic leakage ($m > D_3$) and boundary cross-block syzygies ($m = D_3$). Conditions~\eqref{eq:cor-K}--\eqref{eq:cor-mitm} guard against Grover search over $\ker(A)$ and meet-in-the-middle attacks at a $128$-bit baseline.
+
+\paragraph{Reference Corridor Point.}
+The minimal $\Fsixteen$ corridor point used throughout our prototypes is
+\[
+  (q, n, R, m) = (16,\, 8,\, 16,\, 360),
+\]
+where $n^3 = 512$, $\dof = 352$, $D_3 = 392$, and $K = 152$ ($K\log_2 q = 608$ bits). Its public key $\pk = \mathrm{seed}_A \parallel \mathrm{Pack}(y)$ occupies exactly $32 + 360/2 = \mathbf{212}$~\textbf{bytes}, and an uncalibrated witness $\mathrm{Pack}(W)$ occupies $3Rn/2 = \mathbf{192}$~\textbf{bytes}.
+
+%======================================================================
+\section{Cryptanalytic Summary}
+\label{sec:cryptanalysis}
+%======================================================================
+
+We summarize the cryptanalytic findings from Stages~T13--T24, strictly separating \emph{proven theorems}, \emph{exact small-$n$ symbolic experiments}, and \emph{unproven asymptotic hypotheses}.
+
+\subsection{Gaussian Layered Reduction and Multigraded Structure}
+
+\begin{theorem}[Gaussian Layered Reduction, Stage~T17]
+\label{thm:layered}
+Suppose a witness $W$ admits the scaling calibration $u_{a,0} = v_{a,0} = 1$ for all $1 \le a \le R$ (eliminating $(q-1)^{2R}$ scaling symmetries by fixing $2R$ coordinates). Then the $n^3$ entries of $T(W)$ partition by total degree in the remaining $R(3n-2)$ free variables into three layers:
+\begin{itemize}[leftmargin=*,nosep]
+  \item $D_3 = (n-1)^2 n$ \emph{cubic} coordinates ($i > 0, j > 0$): $\sum_a u_{a,i} v_{a,j} w_{a,k}$;
+  \item $D_2 = 2(n-1)n$ \emph{quadratic} coordinates ($(i=0,j>0)$ or $(i>0,j=0)$): $\sum_a v_{a,j} w_{a,k}$ and $\sum_a u_{a,i} w_{a,k}$;
+  \item $D_1 = n$ \emph{linear} coordinates ($i = j = 0$): $\sum_a w_{a,k}$.
+\end{itemize}
+For any full-rank measurement matrix $A \in \Fq^{m \times n^3}$, row reduction of $A$ eliminating the $D_3$ cubic columns yields at least $m_2 = \min(m - D_3, D_2)$ pure quadratic (and linear) equations whenever $m > D_3$, and at least $\max(0, m - D_3 - D_2)$ pure linear equations whenever $m > D_3 + D_2$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The coordinate partition is immediate from $u_{a,0} = v_{a,0} = 1$ since $D_3 + D_2 + D_1 = (n-1)^2 n + 2(n-1)n + n = n^3$. Reordering the columns of $A$ as $[A^{(3)} \mid A^{(2)} \mid A^{(1)}]$ with $D_3$, $D_2$, and $D_1$ columns respectively, the left kernel of $A^{(3)}$ has dimension at least $\max(0, m - D_3)$. Applying a basis of this left kernel to $A \cdot \vecop(T) = y$ annihilates all cubic monomials, leaving at least $m - D_3$ equations supported solely on the quadratic and linear layers.
+\end{proof}
+
+Theorem~\ref{thm:layered} explains why early small-$n$ \texttt{msolve}~0.10.1 experiments (Stages~T16 and T16b, $q = 32\,003$, $m$ near $n^3$) exhibited dramatically lower F4 solving degrees than the 1-graded Bardet semi-regularity estimate (e.g., $d_{\mathrm{F4}} = 5$ vs.\ Bardet $12$ at $n=3, R=2, m=18$). Furthermore, \texttt{Singular}~4.4.1 computations confirmed that the homogenized trilinear ideal $I^h$ has positive dimension at infinity ($\dim = 3$ at $n=2, R=1$; $\dim = 5$ at $n=3, R=1$), explaining via multihomogeneous Gr\"obner theory~\cite{FaugereSafeyElDinSpaenlehauer11,BenderFaugereTsigaridas18} why 1-graded semi-regularity is invalid for multilinear systems. Notice also that for random uncalibrated witnesses over $\Fsixteen$, $u_{a,0}=0$ or $v_{a,0}=0$ occurs for at least one term $a$ with probability $83.6\%$--$90.2\%$ in the corridor (Stage~T18), though an attacker can test alternative pivot indices or introduce homogenization variables. Keeping $m < D_3$ removes the quadratic leakage structurally regardless of calibration pivots.
+
+\subsection{Block-Trilinear Macaulay Analysis and Cross-Block Syzygies}
+In the pure-cubic regime $m \le D_3$, the top-degree (tridegree $(1,1,1)$) part of the calibrated system belongs to the \emph{block-trilinear} model $\mathsf{M3\_blkTri}$: sums over $R$ disjoint variable blocks $(u_a, v_a, w_a)$ of trilinear forms, whereas $\mathsf{M4\_TRSD}$ is the full calibrated \TRSD{} system (which uses a single shared matrix $A$ across all $R$ blocks) and $\mathsf{M2\_genTri}$ allows cross-block products $u_a v_b w_c$.
+
+\begin{theorem}[Factored Block-Trilinear Macaulay Column Count, Stages~T21 \& T24]
+\label{thm:cblktri}
+The number of linearly independent monomials in the ideal generated by block-trilinear forms $\sum_{a=1}^R u_{a,i} v_{a,j} w_{a,k}$ of multidegree $(a,b,c)$ (i.e., degree $a$ in $u$-variables, $b$ in $v$-variables, $c$ in $w$-variables, with $n-1$ free $u$- and $v$-variables and $n$ free $w$-variables per block) is given exactly by the inclusion--exclusion sum
+\begin{equation}
+\label{eq:cblktri}
+\begin{split}
+  C_{\mathrm{blkTri}}(n, R; a, b, c)
+  = \sum_{s=0}^{R} (-1)^s \binom{R}{s}
+    \binom{a + (R-s)(n-1) - 1}{a} \\
+  \times \binom{b + (R-s)(n-1) - 1}{b}
+    \binom{c + (R-s)n - 1}{c},
+\end{split}
+\end{equation}
+with the convention $\binom{k}{0} = 1$ for all $k \in \mathbb{Z}$ and $\binom{k}{r} = 0$ for $k < r$ when $r > 0$.
+\end{theorem}
+
+Equation~\eqref{eq:cblktri} was verified exactly against explicit Macaulay matrix construction in degrees $3$ through $6$ (e.g., $C_{\mathrm{blkTri}}(3,3;2,2,2) = 8\,280$ and $C_{\mathrm{blkTri}}(3,4;2,2,2) = 28\,836$).
+
+\begin{theorem}[Boundary Cross-Block Syzygies at $m = D_3$, Stages~T21 \& T24]
+\label{thm:syzygies}
+In the calibrated \TRSD{} system $\mathsf{M4\_TRSD}$:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item At degree $d = 4$, no nontrivial syzygies occur for any $m \le D_3$ across all $7$ tested small-$n$ points (including overcomplete $n=3, R=4, m=12$).
+  \item At $m = D_3$, cross-block determinantal syzygies of degree $d = R + 3$ appear in $\mathsf{M4\_TRSD}$ (absent in $\mathsf{M3\_blkTri}$) with exact counts
+  \[
+    2\binom{n-1}{2}^2 n \quad (R=2,\, d=5), \qquad
+    6\binom{n-1}{2}^2 \binom{n}{2} \quad (R=3,\, d=6),
+  \]
+  verified numerically at $n=3$ ($6$ at $R=2$; $18$ at $R=3$) and $n=4$ ($72$ at $R=2$).
+  \item Strictly below the boundary ($m < D_3$) and for $R \ge 4$ at degrees $d \le 6$, the count of nontrivial cross-block syzygies vanishes ($0$ in all tested instances), consistent with the general cross-block threshold $d \ge R + 3$.
+\end{enumerate}
+\end{theorem}
+
+Independent cross-verification between Stages~T16b and T17 confirmed identical \texttt{msolve} F4 degrees on $\mathsf{M4\_TRSD}$ and matching top-degree Hilbert series behavior up to $d = 7$ at $n=4, R=2, m \in \{20, 28\}$. Additionally, \texttt{Singular}~4.4.1 confirmed complete-intersection Hilbert series $(1 - t^3)^m$ for both models whenever $m \le R(n-1)$.
+
+\paragraph{Extrapolation vs.\ Proof.}
+Under the \emph{unproven} block-semiregularity hypothesis for $\mathsf{M3\_blkTri}$ on the reference corridor $(8, 16, 360)$, the semi-regular defect $\Delta_{\mathrm{blkTri}}(d)$ remains strictly positive through $d = 24$ (at $d = 21$, $R_{\mathrm{Kosz}} / C_{\mathrm{blkTri}} < 0.12$ with $C_{\mathrm{blkTri}}(7,7,7) \approx 2^{107.3}$). Separately, an exact dynamic program for hybrid degree-3 block linearization (Stage~T21) proves that linearizing all cubic monomials by guessing variables requires at least $195$ guessed variables ($\ge 2^{780}$ over $\Fsixteen$, $\ge 2^{1554.5}$ over $\mathbb{F}_{251}$). We stress that the F4/XL extrapolation for large $(n, R)$ remains a \emph{hypothesis}, not a theorem.
+
+\subsection{Linear/Nonlinear Flattenings, Combinatorial, and Quantum Attacks}
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Linear and Koszul--Young flattenings (Stages~T13--T14):} For a tensor of CP-rank $r$, the Koszul flattening $K_p(T)$ has rank $r \cdot \mathrm{step}$. On $57$ configurations at $n \in \{3,4\}$ ($q = 101$, \texttt{seed=2026}), exact rank computation of the Support Minors linearization showed that structured Koszul pencils $K_p(T_i)$ matched random pencils of identical dimensions in $55/57$ cases and exceeded the random rank in $0/57$ cases (while revealing false-negative and negative values in the alternating heuristic $A_b$). At $R \ge 2n$, Koszul--Young flattenings hit their fundamental full-rank barrier~\cite{LandsbergOttaviani13,EGOW18,KothariMoitraWein25}.
+  \item \textbf{Degree-$d \ge 2$ nonlinear flattenings (Stage~T22):} Exact rank tests on $n \in \{3,4\}$ over $\mathbb{F}_{101}$ and $\Fsixteen$ confirmed that single-partition quadratic constructions saturate at $n^2$, while multi-partition constructions break $n^2$ on random tensors (ranks $25$ and $16$ at $n=3$) yet saturate at linear rank $R = O(n)$~\cite{KothariMoitraWein25}. Crucially, on a \emph{hidden} tensor $T(x) = T_0 + \sum_{j=1}^{K} x_j B_j$ parameterized by $\ker(A)$, even an optimistic degree-2 flattening oracle ($M = n^3$, $r = R^2$) explodes the linearized kernel dimension to
+  \[
+    K_{\mathrm{lin}} = \binom{K+2}{2} - 1 = 11\,780 \quad \text{at } (8, 16, 360)
+  \]
+  (and $608\,684$ at $d = 3$), causing a $> 14\times$--$62\times$ equation deficit for Support Minors at $b = 1$ and forcing direct minors to degree $\ge 514$ in $x$.
+  \item \textbf{Combinatorial and representation search (Stages~T15, T18):} Fixing random $u_a, v_a$ solves linearly for $w_a$ only when $m \le Rn$ ($20/20$ success vs.\ $20/20$ inconsistent for $m > Rn$). Generalized birthday ($k$-tree) is inapplicable for $m \ge \dof$ because the expected solution count is $\le q^{\dof - m} \le 1$. For two-level representation search (BJMM-2) splitting $R$ rank-1 terms into halves with $e$ canceling terms, Stage~T18 proved an \emph{exact cancellation} of the leading factor $S_1^e$ (where $S_1 \approx q^{3n-2}$) in $\binom{S_1}{h_1+e}/\binom{S_1-R}{e}$; hence BJMM-2 saves only $22$--$39$ bits and cannot reduce the leading exponent $\frac{R}{2}(3n-2)\log_2 q$ ($\ge 2^{509.5}$ at $(16, 8, 16, 360)$).
+  \item \textbf{Quantum search (Stage~T18):} Grover search over $\ker(A)$ costs $O(q^{K/2}) = 2^{304}$ on $(16, 8, 16, 360)$; Ambainis quantum collision search costs $O(q^{\frac{R}{3}(3n-2)}) \ge 2^{469}$.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Summary of cryptanalytic estimates on the reference corridor point $(\Fsixteen, n=8, R=16, m=360)$, separating proven bounds from extrapolations.}
+\label{tab:cryptanalysis}
+\small
+\begin{tabularx}{\textwidth}{@{}Y Y r l@{}}
+\toprule
+\textbf{Attack Family} & \textbf{Epistemic Status} & \textbf{Est.\ ($\log_2$)} & \textbf{Stage} \\
+\midrule
+Kernel brute force (class.\ / Grover) & Proven search-space bound & $608$ / $304$ & T13, T18 \\
+MitM / BJMM-2 / Ambainis (quantum) & Proven $S_1^e$ cancellation; list est. & $544$ / $509.5$ / $469$ & T15, T18 \\
+Linear \& Koszul--Young flattenings & Proven $R \ge 2n$ barrier & Inapplicable & T13--14, T22 \\
+Nonlinear ($d=2$) + Support Minors & KMW25 barrier + $K_{\mathrm{lin}} = 11\,780$ & Infeasible ($b=1$) & T22 \\
+Hybrid deg-3 block linearization & Exact DP over guessed vars & $\ge 780$ ($195$ vars) & T21 \\
+Block-trilinear F4/XL ($\mathsf{M3\_blkTri}$) & \textbf{Hypothesis} (tested $n \le 5, d \le 7$) & $\Delta > 0$ to $d=24$ & T17, T21, T24 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:cryptanalysis} summarizes the attack landscape on $(16, 8, 16, 360)$. The block-trilinear F4/XL row is explicitly marked as an \emph{unproven hypothesis} requiring independent external cryptanalysis.
+
+%======================================================================
+\section{The \TZKtwo{} Direct Degree-3 VOLE-in-the-Head Proof System}
+\label{sec:tzk2}
+%======================================================================
+
+\subsection{Direct Cubic Arithmetization without Intermediate Variables}
+Naive R1CS arithmetization of $T(W)$ requires $\approx 55.5$~KB proofs, and pre-committing rank-1 matrices $M_a = u_a \otimes v_a$ for degree-2 VOLEitH still requires $\approx 10.4$~KB (Stage~T23). Following QuickSilver~\cite{QuickSilver21} and VOLE-in-the-Head~\cite{VOLEitH23}, our protocol proves the folded \emph{degree-3} polynomial identity directly over an extension field without committing any intermediate products:
+\begin{equation}
+\label{eq:cubic-id}
+  F_C(W) := \sum_{a=1}^{R} \sum_{i,j,k=0}^{n-1} C_{i,j,k}\, u_{a,i} v_{a,j} w_{a,k}
+  = \tilde{y} := \sum_{t=0}^{m-1} \gamma_t y_t \in \Fext,
+\end{equation}
+where $\gamma \in \Fext^m$ is a Fiat--Shamir folding challenge and $C_{i,j,k} = \sum_{t=0}^{m-1} \gamma_t A_{t,(i,j,k)}$.
+
+\paragraph{Field Embedding.}
+The base field $\Fsixteen = \mathbb{F}_2[x]/(x^4 + x + 1)$ embeds homomorphically into $\Fext = \mathbb{F}_2[Z]/(Z^{128} + Z^7 + Z^2 + Z + 1)$ via the verified primitive root
+\[
+  \alpha = \texttt{0x8b49849339334e30987a355cbf0c842b} \in \Fext, \qquad \alpha^4 + \alpha + 1 = 0,
+\]
+with $\{1, Z, \dots, Z^{31}\}$ forming an $\Fsixteen$-basis of $\Fext$ (exact $\mathbb{F}_2$-rank $128$).
+
+\paragraph{Authenticated Shares and Degree-3 QuickSilver Check.}
+The witness $W \in \Fsixteen^{3Rn}$ (length $384$ nibbles $= 192$~B at $(8,16,360)$), padded with two random zero-knowledge masks in $\Fext$, is authenticated via Small-Field VOLEitH as $Q = V + W \cdot \Delta$. The prover evaluates the degree-2 polynomial in $\Delta$:
+\[
+  F_C(V + W\Delta) - \tilde{y}\Delta^3 = A_0 + A_1 \Delta + A_2 \Delta^2,
+\]
+whose $\Delta^3$ coefficient vanishes if and only if $F_C(W) = \tilde{y}$. Two random $\Fext$ masks blind $(A_0, A_1, A_2)$ into $(\tilde{A}_0, \tilde{A}_1, \tilde{A}_2)$. Upon receiving $\Delta$ from the Fiat--Shamir challenge, the prover reveals the opened VOLE paths and $(\tilde{A}_1, \tilde{A}_2)$; the verifier reconstructs $\tilde{A}_0$ from the degree-3 relation on $Q$ and verifies its commitment digest $h_2$.
+
+\subsection{From \TZKone{} to \TZKtwo{}: Interleaved One-Tree BAVC and \texttt{AES-128}}
+Our initial stdlib prototype \TZKone{} (\texttt{src/trsd\_zk\_proto.py}, Stages~T25 \& T27) used $\tau$ separate \texttt{SHAKE-256} GGM trees, giving proofs of $4\,569$--$6\,233$~B but leaving a conservative QROM-grinding shortfall ($123.42$~bits on \texttt{compact} with $w_{\mathrm{grind}} = 10$). To close all three gaps without simplifying \TRSD{}~v0.2, we designed \TZKtwo{} (\texttt{src/trsd\_zk\_v2.py}, \texttt{c\_accel/trsd\_tzk2.c}, Stages~T29--T30):
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Interleaved One-Tree BAVC:} Following FAEST~v2~\cite{FAESTv2}, all $\tau$ VOLE repetitions share a single interleaved binary GGM tree rooted at a $16$-byte \texttt{root\_seed} with $L_{\mathrm{tot}} = \sum_{i=0}^{\tau-1} 2^{k_i}$ leaves. During Fiat--Shamir grinding, the prover accepts a counter $\texttt{ctr}$ only if (a) the top $w_{\mathrm{grind}}$ challenge bits are zero and (b) the minimal sibling-path opening of the $\tau$ hidden leaves requires at most $T_{\mathrm{open}}$ internal tree nodes. Unused node slots up to $T_{\mathrm{open}}$ are strictly zero-padded and checked by the verifier to prevent proof malleability.
+  \item \textbf{Compact $89$-byte header and exact proof size:} Removing the redundant commitment $h_1$ reduces the fixed header (\texttt{magic || profile\_id || salt || ctr || A1\_tilde || A2\_tilde || h2}) from $121$~B to $89$~B. On $(16, 8, 16, 360)$, every \TZKtwo{} proof has exact byte length
+  \[
+    \mathrm{Size}(\tau, T_{\mathrm{open}}) = 57 + 256\tau + 16\,T_{\mathrm{open}}.
+  \]
+  \item \textbf{Domain-separated \texttt{AES-128-CTR/MMO}:} Inside BAVC/VOLE, internal tree expansion (\texttt{0x01}) and $32$-byte leaf commitments (\texttt{0x02}) use Matyas--Meyer--Oseas over \texttt{AES-128}, while leaf tape generation (\texttt{0x03}) uses \texttt{AES-128-CTR}. Public Fiat--Shamir transcripts and $\mathrm{seed}_A$ expansion retain \texttt{SHAKE-256}.
+  \item \textbf{Backward compatibility:} The unified verifier \texttt{verify\_trsd\_v02\_gf16\_any} dispatches by $4$-byte magic (\TZKone{} vs.\ \TZKtwo{}) so all existing \TZKone{} proofs in \texttt{results/t26\_challenges/} verify unmodified, while the signature interface (Section~\ref{sec:signature}) strictly accepts \TZKtwo{} only.
+\end{enumerate}
+
+\subsection{Strict ROM and Conservative QROM Soundness}
+For all three \TZKtwo{} profiles, $B = \sum_{i=0}^{\tau-1} k_i = 128$ and $w_{\mathrm{grind}} = 4$. Accounting for the degree-3 Schwartz--Zippel factor of $3$ and conservatively halving the grinding bits against Grover search in the QROM (without taking credit for the BAVC acceptance probability $p_{\mathrm{open}}$), the single-query challenge soundness satisfies:
+\begin{align*}
+  \mathrm{ROM}_\Delta &= B + w_{\mathrm{grind}} - \log_2 3 = \mathbf{130.42\text{ bits}}, \\
+  \mathrm{QROM}_\Delta &= B + \frac{w_{\mathrm{grind}}}{2} - \log_2 3 = \mathbf{128.42\text{ bits}} \ge 128.
+\end{align*}
+Table~\ref{tab:tzk2-profiles} summarizes the three \TZKtwo{} profiles on $(\Fsixteen, 8, 16, 360)$.
+
+\begin{table}[t]
+\centering
+\caption{\TZKtwo{} parameter profiles on $(\Fsixteen, n=8, R=16, m=360)$ ($\pk = 212$~B, $B = 128$, $w_{\mathrm{grind}} = 4$).}
+\label{tab:tzk2-profiles}
+\small
+\begin{tabular}{@{}l c c c r r r r r@{}}
+\toprule
+\textbf{Profile} & \textbf{ID} & $\tau$ & $k_i$ schedule & $T_{\mathrm{open}}$ & $L_{\mathrm{tot}}$ & $\mathrm{ROM}_\Delta$ & $\mathrm{QROM}_\Delta$ & \textbf{Proof (B)} \\
+\midrule
+\texttt{tzk2-fast}    & 11 & 12 & $(11)^8,(10)^4$ & 107 & $20\,480$  & 130.42 & 128.42 & \textbf{4\,841} \\
+\texttt{tzk2-small}   & 12 & 10 & $(13)^8,(12)^2$ & 109 & $73\,728$  & 130.42 & 128.42 & \textbf{4\,361} \\
+\texttt{tzk2-compact} & 13 &  8 & $(16)^8$        & 109 & $524\,288$ & 130.42 & 128.42 & \textbf{3\,849} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Signature Contract (\texttt{TRSD-SIG-v1}) and QROM EUF-CMA Scope}
+\label{sec:signature}
+%======================================================================
+
+\subsection{The \texttt{TRSD-SIG-v1} Interface (Stage~T32)}
+To enable reproducible interoperability testing and a clean security-proof target, Stage~T32 defines a concrete signature contract \texttt{TRSD-SIG-v1} layered over \TZKtwo{} at fixed parameters $(q, n, R, m) = (16, 8, 16, 360)$, implemented in Python (\texttt{src/trsd\_signature.py}) with an independent Rust verifier (\texttt{rust/src/lib.rs}). A profile $p \in \{\texttt{tzk2-fast}, \texttt{tzk2-small}, \texttt{tzk2-compact}\}$ (IDs $11, 12, 13$) is fixed out-of-band by both parties; automatic profile negotiation is disallowed.
+
+\paragraph{Domain-Separated Message Binding.}
+For arbitrary message bytes $M$ of length $0 \le |M| < 2^{64}$, both $\Sign_p$ and $\Verify_p$ pass the following encoding as the \TZKtwo{} message input:
+\begin{equation}
+\label{eq:binding}
+  B(p, \pk, M) := \texttt{"TRSD-SIG-v1"} \parallel \texttt{0x00} \parallel \mathrm{u8}(\mathrm{ID}(p)) \parallel \pk \parallel \mathrm{be64}(|M|) \parallel M.
+\end{equation}
+No text normalization or external pre-hashing is applied, and fallback verification against raw $M$ is prohibited.
+
+\paragraph{Algorithms.}
+\begin{itemize}[leftmargin=*,nosep]
+  \item $\KeyGen_p() \to (\pk, \sk) \text{ or } \bot$: Draws $32$ uniform bytes $\mathrm{seed}_A$ from the OS CSPRNG, independently samples $48$ nonzero vectors in $\Fsixteen^8$ via per-vector rejection sampling (without sorting or normalization) to form $W$, computes $T = T(W)$ and $y = A \cdot \vecop(T)$, sets $\pk = \mathrm{seed}_A \parallel \mathrm{Pack}(y)$ ($212$~B) and $\sk = (\pk, W)$ in memory.
+  \item $\Sign_p(\sk, M) \to \sigma \text{ or } \bot$: Validates types, shapes, range $0\dots 15$, nonzeroness of all $48$ vectors, and consistency of $y$ against $\pk$; draws a fresh $16$-byte OS CSPRNG \texttt{salt}; runs the \TZKtwo{} prover on $B(p, \pk, M)$; and performs a \emph{mandatory self-verification} $\Verify_p(\pk, M, \sigma)$, returning $\bot$ upon any failure. Because self-verification is mandatory, $\Sign_p$ latency includes a full $\Verify_p$ call and is therefore strictly larger than raw \TZKtwo{} proving time in Section~\ref{sec:impl}.
+  \item $\Verify_p(\pk, M, \sigma) \to \{\mathsf{true}, \mathsf{false}\}$: Strictly checks profile ID, argument lengths, exact byte length of $\sigma$ per Table~\ref{tab:tzk2-profiles}, $4$-byte magic \texttt{"TZK2"}, fifth byte equal to $\mathrm{ID}(p)$, and all \TZKtwo{} checks including canonical zero-padding on unused BAVC node slots. Any \TZKone{} proof or malformed input is rejected.
+\end{itemize}
+
+\subsection{QROM EUF-CMA Formalization and Open Obligations (Stage~T33)}
+We formalize existential unforgeability under chosen-message attacks (EUF-CMA) for a fixed profile $p$ against a quantum adversary making at most $q_S$ adaptive classical queries to $\Sign_p(\sk, \cdot)$ and at most $q_H$ quantum superposition queries to a single variable-output random oracle $H$ (consistent by prefix) modeling all public \texttt{SHAKE-256} invocations (including $\mathrm{seed}_A$ expansion), while \texttt{AES-128} remains a concrete function. Each queried message $M$ is added to the query set $Q$ prior to returning $\Sign_p(\sk, M)$ (including $\bot$). The forgery event $F$ occurs when the adversary outputs $(M^*, \sigma^*)$ with $M^* \notin Q$ and $\Verify_p(\pk, M^*, \sigma^*) = \mathsf{true}$; its advantage is $\varepsilon_0 := \Pr[F]$.
+
+\begin{lemma}[Injectivity of Message Binding, Stage~T33]
+\label{lem:injective}
+On valid inputs $(p, \pk, M)$ (with $p \in \{\texttt{tzk2-fast}, \texttt{tzk2-small}, \texttt{tzk2-compact}\}$, $|\pk| = 212$, $|M| < 2^{64}$), the map $B(p, \pk, M)$ in~\eqref{eq:binding} is injective. Consequently, whenever $F$ occurs, $B^* = B(p, \pk, M^*)$ is distinct from every $B(p, \pk, M)$ passed to \TZKtwo{} during signing queries.
+\end{lemma}
+
+\begin{proof}
+Following the fixed $12$-byte prefix $\texttt{"TRSD-SIG-v1"} \parallel \texttt{0x00}$, byte $13$ uniquely determines $p$ because profile IDs $\{11, 12, 13\}$ are distinct; the next $212$ bytes uniquely determine $\pk$; the subsequent $8$ bytes encode $|M|$; and the remaining $|M|$ bytes equal $M$ verbatim. Thus equality of encodings implies equality of $(p, \pk, M)$. This guarantees distinct pre-hash inputs; it makes no claim about collisions in outputs of $H$ or prior quantum queries to $H$.
+\end{proof}
+
+Let $\mathcal{R}(\pk, W)$ hold if $W$ consists of $16$ triples of nonzero vectors in $\Fsixteen^8$ whose \TRSD{}~v0.2 syndrome under $\mathrm{seed}_A$ equals the unpacked $y$ in $\pk$, and let $\rho(T, Q_H)$ denote the maximum probability that an algorithm with resources $(T, Q_H)$ and oracle access to $H$ (without a signing oracle) outputs any $W$ satisfying $\mathcal{R}(\pk, W)$ for $\pk \leftarrow \KeyGen_p$.
+
+\begin{theorem}[Conditional EUF-CMA Bound, Stage~T33]
+\label{thm:euf-cma}
+Suppose that, in the same QROM model and for a single simulator $\mathcal{S}$, both of the following hypotheses hold for a given adversary $\mathcal{A}$:
+\begin{itemize}[leftmargin=*,nosep]
+  \item[\textbf{(S)}] \emph{Multi-query simulation:} Replacing $\Sign_p(\sk, \cdot)$ with an efficient simulator $\mathcal{S}(\pk)$ having oracle access to $H$ yields forgery probability $\varepsilon_1$ satisfying $|\varepsilon_0 - \varepsilon_1| \le \delta_S$, accounting for all responses, $\bot$ aborts, and self-verification.
+  \item[\textbf{(E)}] \emph{Post-simulation extraction:} Given $\mathcal{A}$ interacting with $\mathcal{S}$, there exists an efficient quantum extractor running within budget $(T, Q_H)$ with ordinary access to $H$ that outputs $W$ satisfying $\mathcal{R}(\pk, W)$ (relative to the original $H$) with probability at least $\max(0, \varepsilon_1 - \delta_E)/L$ for some loss factor $L \ge 1$.
+\end{itemize}
+Then the EUF-CMA advantage of $\mathcal{A}$ satisfies
+\begin{equation}
+\label{eq:euf-bound}
+  \varepsilon_0 \le \min\bigl\{1,\; \delta_S + \delta_E + L \cdot \rho(T, Q_H)\bigr\}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+By \textbf{(S)}, $\varepsilon_0 \le \varepsilon_1 + \delta_S$. If $\varepsilon_1 \le \delta_E$, then $\varepsilon_0 \le \delta_S + \delta_E \le \delta_S + \delta_E + L\rho(T,Q_H)$ since $\rho \ge 0$. Otherwise, by \textbf{(E)} and the definition of $\rho$, $(\varepsilon_1 - \delta_E)/L \le \rho(T, Q_H)$, so $\varepsilon_1 \le \delta_E + L\rho(T, Q_H)$, giving~\eqref{eq:euf-bound}.
+\end{proof}
+
+\begin{remark}[Soundness $\neq$ EUF-CMA]
+Standard soundness bounds acceptance of \emph{false} statements. For an honestly generated $\pk$, a valid witness already exists; hence the $128.42$-bit soundness figure of \TZKtwo{} \emph{cannot} be substituted for $\delta_S$, $\delta_E$, or an EUF-CMA security level. Instantiating \textbf{(S)} and \textbf{(E)} for \TZKtwo{} via QROM Fiat--Shamir extraction~\cite{DFMS19} and tight adaptive reprogramming~\cite{GHHM20} remains open. Table~\ref{tab:t33-obligations} lists the four concrete obligations required to complete the proof.
+\end{remark}
+
+\begin{table}[t]
+\centering
+\caption{Open proof obligations required to complete the QROM EUF-CMA proof for \texttt{TRSD-SIG-v1} (Stage~T33).}
+\label{tab:t33-obligations}
+\small
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Obligation} & \textbf{Completion Criterion} \\
+\midrule
+1. Relation alignment & Align the exact $\KeyGen_p$ nonzero-vector distribution and $\mathcal{R}(\pk, W)$ with the relation extracted from \TZKtwo{}, either proving nonzero-factor extraction or explicitly reformulating $\mathcal{R}$. \\
+2. Multi-query \textbf{(S)} & Derive $\delta_S(t, q_S, q_H)$ across correlated transcripts, including \texttt{salt}, \texttt{ROOT}, repeated messages, self-verification, $\bot$ outputs, and each adaptive QRO reprogramming step~\cite{GHHM20}. \\
+3. Full \TZKtwo{} \textbf{(E)} & Prove post-simulation extraction for fresh $B^*$ incorporating \texttt{H1}, \texttt{H2}, \texttt{CHAL}, \texttt{ctr}, $w_{\mathrm{grind}}$, $T_{\mathrm{open}}$, and the exact $\Verify_p$ predicate~\cite{DFMS19}, specifying $(\delta_E, L, T, Q_H)$. \\
+4. End-to-end budget & Reconcile resource budgets across all lemmas, explicitly enumerate assumptions on BAVC, VOLE, and concrete \texttt{AES-128}, and verify the right-hand side of~\eqref{eq:euf-bound} is non-trivial ($< 1$). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%======================================================================
+\section{Implementations, Verification, and Benchmarks}
+\label{sec:impl}
+%======================================================================
+
+\subsection{Constant-Time C99 Engine and Transparent Fallback (Stage~T30)}
+The full \TZKtwo{} prove/verify pipeline is implemented in \texttt{c\_accel/trsd\_tzk2.c} with two compilation paths behind a transparent \texttt{ctypes} wrapper (\texttt{TZK2CEngine}) that falls back cleanly to pure Python stdlib when no C compiler is present:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{\texttt{c99-portable} (constant-time bitsliced):} Uses a $4$-block bitsliced \texttt{AES-128} implementation based on the $115$-gate Boyar--Peralta combinational S-box~\cite{BoyarPeralta10} with \emph{zero} $256$-entry S-box or T-tables, paired with branchless $64$-bit portable $\Fext$ carry-less multiplication.
+  \item \textbf{\texttt{c99-aesni-pclmul} (x86-64 hardware):} Uses \texttt{AES-NI} for BAVC/VOLE, \texttt{PCLMULQDQ} for $\Fext$ multiplication, and $4$-way \texttt{AVX2} Keccak for \texttt{SHAKE-256}.
+  \item \textbf{Constant-time witness handling:} Branchless embedding \texttt{ct\_gf16\_emb}, branchless share assembly \texttt{assemble\_ext\_vector\_ct}, unconditional degree-3 folding \texttt{prover\_deg3\_coeffs\_ct}, and $64$-bit \texttt{volatile} scrubbing \texttt{ct\_memzero} on all secret buffers. Both C99 builds pass FIPS~197~\cite{FIPS197} Appendix~B/C.1 KATs and a $9/9$ static constant-time source audit. A basic $20$-salt timing check on Intel Xeon measured $8.06$~ms (dense witness) vs.\ $7.28$~ms (zero witness); as noted in Section~\ref{sec:limitations}, neither static checks nor coarse wall-clock comparisons replace formal \texttt{dudect}/\texttt{ctgrind} analysis or masking.
+\end{itemize}
+
+\subsection{Four-Way KAT Interoperability and Rust Verifier (Stages~T34--T36)}
+To verify cross-language specification fidelity, Stage~T34 generated the canonical public KAT file \path{results/t34_vectors.json} (LF SHA-256 digest below) from the public \texttt{corridor\_n8} fixture:
+\[
+  \small\texttt{220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb}
+\]
+with three deterministic test vectors:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \texttt{tzk2-fast}: $M = \texttt{0x00ff}$, $\texttt{salt} = \texttt{00..0f}$, $|\sigma| = 4\,841$~B;
+  \item \texttt{tzk2-small}: $M = \varepsilon$ (empty), $\texttt{salt} = \texttt{10..1f}$, $|\sigma| = 4\,361$~B;
+  \item \texttt{tzk2-compact}: $M = \texttt{0x54525344007631}$ (internal NUL byte), $\texttt{salt} = \texttt{20..2f}$, $|\sigma| = 3\,849$~B.
+\end{itemize}
+All four independent implementations agree byte-for-byte on proof generation (across Python, \texttt{c99-portable}, and \texttt{c99-aesni-pclmul}) and verification (including negative tamper tests on $M$, $\pk$, profile ID, padding, truncation, and \TZKone{} rejection):
+\begin{enumerate}[leftmargin=*,nosep]
+  \item Pure Python stdlib (\path{src/trsd_zk_v2.py}, \path{src/trsd_signature.py});
+  \item Portable constant-time C99 (\texttt{c99-portable});
+  \item Hardware-accelerated C99 (\texttt{c99-aesni-pclmul});
+  \item Independent Rust verifier (\path{rust/src/lib.rs}, \path{rust/tests/t34.rs}) built on RustCrypto \texttt{aes} and \texttt{sha3}, verified in GitHub Actions (\texttt{rustc 1.100.1}, workflow run \texttt{50784802898}) via \texttt{cargo test --release --manifest-path rust/Cargo.toml}.
+\end{enumerate}
+Stage~T35 additionally enabled full Python + C99 replay (\texttt{TRSD\_T34\_FULL=1}) in GitHub Actions CI for pull requests and pushes to \texttt{main}.
+
+\subsection{Single-Host Multi-Backend \TZKtwo{} Benchmarks (Stage~T31)}
+Table~\ref{tab:t31-bench} reports reproducible raw \TZKtwo{} \texttt{prove}/\texttt{verify} timings (excluding the mandatory \texttt{Sign} self-verify of T32) on $(\Fsixteen, 8, 16, 360)$ collected on a single virtual core of an Intel Xeon CPU at $2.30$~GHz (CPython~3.12.16, GCC~13.3.0, deterministic salt schedule, $30 / 15 / 5$ salts for \texttt{fast}/\texttt{small}/\texttt{compact} in C99). On \texttt{tzk2-fast}, \texttt{c99-aesni-pclmul} achieves $8.57 / 6.97$~ms median ($7.20 / 6.83$~ms minimum), a $1\,267\times / 1\,538\times$ speedup over pure Python stdlib while preserving bit-exact identity.
+
+\begin{table}[t]
+\centering
+\caption{Raw \TZKtwo{} prove/verify benchmarks on $(\Fsixteen, 8, 16, 360)$ (Stage~T31, Intel Xeon 2.30~GHz, GCC~13.3.0, CPython~3.12.16). Times in ms (prove / verify); three-way bit-exact identity verified on all profiles.}
+\label{tab:t31-bench}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l r r r r c@{}}
+\toprule
+\textbf{Profile} & \textbf{Bytes} & \textbf{Python stdlib} & \textbf{C99 portable} & \textbf{C99 AES-NI (med; min)} & \textbf{Exact} \\
+\midrule
+\texttt{tzk2-fast}    & 4\,841 & 10\,860 / 10\,718 & 162.12 / 152.53 & \textbf{8.57 / 6.97} \;(7.20 / 6.83) & Yes \\
+\texttt{tzk2-small}   & 4\,361 & 36\,844 / 36\,598 & 541.04 / 531.38 & \textbf{25.82 / 24.25} \;(24.64 / 23.96) & Yes \\
+\texttt{tzk2-compact} & 3\,849 & 255\,792 / \emph{(C-ver)} & 3\,767.86 / 3\,738.05 & \textbf{184.42 / 166.17} \;(174.27 / 165.27) & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-Architecture Portable \texttt{Verify} Benchmarks (Stage~T37)}
+Table~\ref{tab:t37-bench} reports cross-architecture median \texttt{Verify} latencies of the \texttt{TRSD-SIG-v1} API (\path{src/trsd_signature.py} backed by \texttt{c99-portable}, built with \texttt{-mno-aes}, \texttt{-mno-pclmul}, \texttt{-mno-avx2} on x86-64) measured on three native GitHub Actions runners at commit \texttt{f1d9e8e} (workflow run \texttt{50786904338}). Each runner executed $2$ warmups plus $7$ timed calls per profile using \texttt{perf\_counter\_ns} on the T34 KAT vectors ($63/63$ timed and $18/18$ warmup calls accepted).
+
+\begin{table}[t]
+\centering
+\caption{Cross-architecture median \texttt{TRSD-SIG-v1} \texttt{Verify} latency in ms using \texttt{c99-portable} (Stage~T37, GitHub Actions run \texttt{50786904338}, commit \texttt{f1d9e8e}, $7$ timed samples per profile).}
+\label{tab:t37-bench}
+\small
+\begin{tabularx}{\textwidth}{@{}Y Y r r r@{}}
+\toprule
+\textbf{CPU (OS-reported)} & \textbf{OS / Compiler} & \textbf{fast (ms)} & \textbf{small (ms)} & \textbf{compact (ms)} \\
+\midrule
+AMD EPYC 9V74 & Ubuntu 24.04 x86-64, GCC~13.3 & 85.74 & 301.06 & 2\,130.55 \\
+Intel Core i7-8700B & macOS 15.8.3 x86-64, Apple Clang~17 & 134.65 & 490.34 & 3\,929.84 \\
+ARM64 (\texttt{0x41}, part \texttt{0xd49}) & Ubuntu 24.04 AArch64, GCC~13.3 & 81.21 & 285.14 & 2\,010.37 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Measurement Caveats.}
+These cross-architecture figures come from single runs on shared cloud VMs differing in OS, compiler, and background load; hence CPU microarchitecture cannot be isolated strictly from compiler/OS effects. Moreover, Table~\ref{tab:t37-bench} intentionally measures the \emph{portable} C99 backend (distinct from the \texttt{AES-NI} configuration in Table~\ref{tab:t31-bench}), and does not measure \texttt{KeyGen}, \texttt{Sign}, Rust, or pure Python timings. Notably, without hardware AES acceleration, \texttt{tzk2-compact} verification exceeds $2$~seconds on all three runners due to the $524\,288$ BAVC leaves.
+
+%======================================================================
+\section{Comparison with NIST PQC Additional Signatures Round~2}
+\label{sec:nist}
+%======================================================================
+
+Table~\ref{tab:nist} compares our research prototype \TRSD{}~v0.2 + \TZKtwo{} against Category~I ($128$-bit) candidates from NIST PQC Additional Digital Signatures Round~2 (primary-source specifications~\cite{FAESTv2,SDitHv2,MQOMv2,PERKv2,Mirathv2}), standardized baselines ML-DSA-44~\cite{FIPS204} and SLH-DSA~\cite{FIPS205}, and the Round~2 selection outcomes reported in NIST IR~8610~\cite{NISTIR8610} (May 2026).
+
+\begin{table}[t]
+\centering
+\caption{Category~I comparison against NIST PQC Additional Signatures Round~2 (primary specifications) and NIST IR~8610 (May 2026). Speeds for NIST candidates reflect published optimized AVX2/AES-NI x86-64 figures ($\sim$3--4~GHz); \TRSD{} speeds are single-core raw \TZKtwo{} prove/verify on Xeon 2.30~GHz (Table~\ref{tab:t31-bench}).}
+\label{tab:nist}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l l r r r l l@{}}
+\toprule
+\textbf{Scheme (Round~2 / FIPS)} & \textbf{Assumption} & \textbf{pk (B)} & \textbf{sig (B)} & \textbf{Sum (B)} & \textbf{Sign/Ver (est.)} & \textbf{NIST IR 8610} \\
+\midrule
+FAEST-128s (v2.0) & AES-128 OWF & 32 & 4\,506 & 4\,538 & $\sim$5--15 ms & Round~3 \\
+FAEST-128f (v2.0) & AES-128 OWF & 32 & 5\,924 & 5\,956 & $\sim$0.5--2 ms & Round~3 \\
+FAEST-EM-128s / f & AES-128 EM & 32 & 3\,906 / 5\,060 & 3\,938 / 5\,092 & $\sim$4--12 / 0.5--1.5 & Round~3 \\
+SDitH2-L1-gf2-s & Syndrome Dec. & 70 & 3\,705 & 3\,775 & $\sim$5--20 ms & Round~3 \\
+SDitH2-L1-gf2-f & Syndrome Dec. & 70 & 4\,484 & 4\,554 & $\sim$1--4 ms & Round~3 \\
+MQOM2-L1-gf2-s5r & MQ ($\mathbb{F}_2$) & 52 & 2\,820 & 2\,872 & $\sim$4--12 ms & Round~3 \\
+MQOM2-L1-gf16-f5r & MQ ($\Fsixteen$) & 60 & 3\,280 & 3\,340 & $\sim$1--3 ms & Round~3 \\
+PERK-1-Short / Fast & r-IPKP & $\sim$104 & 3.48 / 4.32 kB & $\sim$3.58 / 4.42 kB & slower than FAEST & Not selected \\
+Mirath-1b-Short / Fast & MinRank ($\Fsixteen$) & 57 & 2\,990 / 3\,456 & 3\,047 / 3\,513 & $\sim$2--15 ms & Not selected \\
+Mirath-1a-Short / Fast & MinRank ($\Fsixteen$) & 73 & 3\,182 / 3\,728 & 3\,255 / 3\,801 & $\sim$2--15 ms & Not selected \\
+\midrule
+ML-DSA-44 (Cat.\ II) & MLWE / MSIS & 1\,312 & 2\,420 & 3\,732 & $<$0.2 ms & FIPS~204 \\
+SLH-DSA-128s / f & Hash-based & 32 & 7\,856 / 17\,088 & 7\,888 / 17\,120 & $\sim$20--300 / 2--15 & FIPS~205 \\
+\midrule
+\textbf{\TRSD{} + \TZKtwo-compact} & \TRSD{} v0.2 & \textbf{212} & \textbf{3\,849} & \textbf{4\,061} & 184.4 / 166.2 ms & \emph{Prototype} \\
+\textbf{\TRSD{} + \TZKtwo-small}   & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,361} & \textbf{4\,573} & 25.8 / 24.3 ms & \emph{Prototype} \\
+\textbf{\TRSD{} + \TZKtwo-fast}    & \TRSD{} v0.2 & \textbf{212} & \textbf{4\,841} & \textbf{5\,053} & 8.57 / 6.97 ms & \emph{Prototype} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Honest Assessment.}
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Competitive proof sizes and fast-profile latency:} With One-Tree BAVC and \texttt{AES-NI}, \TZKtwo{} places \TRSD{}~v0.2 squarely in the signature-size band of FAEST~v2 and SDitH~v2 at strict $\mathrm{QROM}_\Delta = 128.42$~bits: \texttt{tzk2-compact} ($3\,849$~B) is shorter than \texttt{FAEST-EM-128s} ($3\,906$~B), \texttt{FAEST-128s} ($4\,506$~B), and \texttt{SDitH2-L1-gf2-fast} ($4\,484$~B), while \texttt{tzk2-fast} ($4\,841$~B, $8.57 / 6.97$~ms on Xeon 2.30~GHz) is shorter than \texttt{FAEST-128f} ($5\,924$~B) and \texttt{FAEST-EM-128f} ($5\,060$~B). (For completeness, Round~3 updates in September 2026 further compressed FAEST~v3 \texttt{128s/f} to $4\,066 / 5\,170$~B and MQOM~v3 to $2\,492 / 3\,316$~B.)
+  \item \textbf{Objective gaps vs.\ Round~2 leaders:} \textsf{MQOM2} ($2\,820$--$3\,280$~B, $\pk = 52$--$60$~B) and \textsf{Mirath} ($2\,990$--$3\,456$~B, $\pk = 57$~B) remain $0.6$--$1.0$~KB smaller in signature size and $3$--$4\times$ smaller in public key, because the pure-cubic corridor $m \ge R(3n-2)$ forces transmitting $m = 360$ syndrome nibbles ($180$~B). Additionally, \texttt{tzk2-compact} is significantly slower ($184.4$~ms) due to $524\,288$ BAVC leaves at $\tau = 8$.
+  \item \textbf{Assumption maturity lesson from NIST IR~8610:} In May 2026, NIST declined to advance even mature MinRank (\textsf{Mirath}) and PKP (\textsf{PERK}) schemes in the crowded MPCitH/VOLEitH class, advancing only AES (\textsf{FAEST}), MQ (\textsf{MQOM}), and classic SD (\textsf{SDitH}). Consequently, the decisive bottleneck for \TRSD{}~v0.2 is \emph{not} proof engineering, but sustained independent cryptanalysis of the underlying tensor assumption.
+\end{enumerate}
+
+%======================================================================
+\section{Open Blind Challenge Ladder (Stage~T26)}
+\label{sec:challenges}
+%======================================================================
+
+To invite independent external cryptanalysis without relying on author-side assertions, we publish a nine-level ladder of \emph{blind} \TRSD{}~v0.2 challenge instances (\texttt{TRSD-v0.2-CHALLENGE-1}) in \texttt{results/t26\_challenges/} (Table~\ref{tab:challenges}).
+
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Nothing-up-my-sleeve matrices:} Every matrix $A$ is expanded deterministically from $\texttt{SHAKE256("TRSD-v0.2-CHALLENGE-A|" || level\_id)}$.
+  \item \textbf{Ephemeral blind witnesses:} Every secret witness $W$ was sampled directly from \texttt{os.urandom} and immediately discarded from memory; no witness or witness seed is logged or committed anywhere in the repository.
+  \item \textbf{Verifiable existence proofs:} Every $\Fsixteen$ challenge ($n = 3 \dots 9$) bundles a verified \TZKone{} NIZK proof ($3\,385$--$7\,049$~B) attesting that a valid witness exists.
+  \item \textbf{Strict problem separation:} The public solution verifier (\texttt{verify\_challenge\_solution}) independently evaluates \texttt{witness\_valid} (Any-Witness Search) and \texttt{matches\_planted\_tensor} against the committed \texttt{SHA3-256} digest of $\vecop(T(W))$ (Tensor Recovery).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Public blind challenge ladder in \path{results/t26_challenges/} (Stage~T26). All $7$ $\Fsixteen$ instances include verified \TZKone{} existence proofs; all $9$ witnesses were sampled from \texttt{os.urandom} and discarded.}
+\label{tab:challenges}
+\small
+\begin{tabular}{@{}l r r r r r r r c r@{}}
+\toprule
+\textbf{Level ID} & $q$ & $n$ & $R$ & $m$ & $D_3$ & $K$ & $K\log_2 q$ & \textbf{Corridor} & \textbf{\TZKone{} (B)} \\
+\midrule
+\texttt{gf16\_l0\_toy\_n3}      &  16 & 3 &  3 &  12 &  12 &  15 &    60.0 & No  & 3\,385 \\
+\texttt{gf16\_l1\_small\_n4}    &  16 & 4 &  8 &  36 &  36 &  28 &   112.0 & No  & 3\,929 \\
+\texttt{gf16\_l2\_small\_n5}    &  16 & 5 & 10 &  76 &  80 &  49 &   196.0 & No  & 4\,361 \\
+\texttt{gf16\_l3\_mid\_n6}      &  16 & 6 & 12 & 144 & 150 &  72 &   288.0 & No  & 4\,889 \\
+\texttt{gf16\_l4\_mid\_n7}      &  16 & 7 & 14 & 244 & 252 &  99 &   396.0 & No  & 5\,513 \\
+\texttt{gf16\_l5\_corridor\_n8} &  16 & 8 & 16 & 360 & 392 & 152 &   608.0 & Yes & 6\,233 \\
+\texttt{gf16\_l6\_corridor\_n9} &  16 & 9 & 18 & 459 & 576 & 270 & 1\,080.0 & Yes & 7\,049 \\
+\midrule
+\texttt{gf251\_l5\_corridor\_n8} & 251 & 8 & 16 & 360 & 392 & 152 & 1\,211.7 & Yes & --- \\
+\texttt{gf251\_l6\_corridor\_n9} & 251 & 9 & 18 & 459 & 576 & 270 & 2\,152.3 & Yes & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Limitations, Open Problems, and Reproducibility}
+\label{sec:limitations}
+%======================================================================
+
+\subsection{Explicit Research-Grade Limitations}
+To prevent misinterpretation of our engineering results as production readiness, we record four binding limitations:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Unproven average-case hardness:} While Theorem~\ref{thm:layered}--\ref{thm:syzygies}, the exact BJMM-2 cancellation, and flattening barriers rule out several direct attacks, the average-case hardness of \TRSD{}~v0.2 in the corridor $(8, 16, 360)$ is \emph{not proven}, and the block-trilinear semi-regularity model $\mathsf{M3\_blkTri}$ has only been tested at $n \le 5, d \le 7$.
+  \item \textbf{No independent external cryptanalysis yet:} All cryptanalytic experiments reported here were conducted by the project team. External cryptanalysis of the blind ladder in Table~\ref{tab:challenges} (especially \texttt{n=3..7} and \texttt{corridor\_n8}) is an essential prerequisite before any cryptographic confidence can be claimed.
+  \item \textbf{Incomplete QROM EUF-CMA proof:} Theorem~\ref{thm:euf-cma} is conditional on hypotheses \textbf{(S)} and \textbf{(E)}. All four obligations in Table~\ref{tab:t33-obligations} remain open; \TZKtwo{}'s $128.42$-bit QROM soundness is not an EUF-CMA security bound.
+  \item \textbf{Side-channel and implementation maturity:} Our static constant-time audit ($9/9$ PASS) and coarse $20$-salt timing check on \path{c_accel/trsd_tzk2.c} do \emph{not} replace formal statistical leakage testing (\texttt{dudect}, \texttt{valgrind}/\texttt{ctgrind}), compiled assembly inspection across compilers, power/EM masking, or an independent production security audit. Moreover, the Python implementation is purely a reference prototype and provides no constant-time or memory-zeroization guarantees.
+\end{enumerate}
+
+\subsection{Open Research Directions}
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \emph{External cryptanalysis of Table~\ref{tab:challenges}:} Testing algebraic, hybrid, SAT/Gr\"obner, or tensor-geometric attacks against \texttt{gf16\_l0\_toy\_n3} through \texttt{gf16\_l5\_corridor\_n8}.
+  \item \emph{Analytical Hilbert series for $\mathsf{M3\_blkTri}$ at $R \ge 3, d \ge R + 3$:} Proving or refuting block semi-regularity strictly below $D_3$.
+  \item \emph{Completing the QROM EUF-CMA reduction:} Closing the four obligations of Table~\ref{tab:t33-obligations} using~\cite{DFMS19,GHHM20}.
+  \item \emph{Hardware optimization and side-channel hardening:} Adding ARMv8 Crypto Extensions (\texttt{AESE}/\texttt{PMULL}) and formal \texttt{dudect}/\texttt{ctgrind} CI verification.
+\end{enumerate}
+
+\subsection{Artifact Availability and Reproducibility}
+All source code, mathematical reports, symbolic experiment logs, KAT vectors, blind challenges, and Rust verifier are openly available under the \textbf{Apache License 2.0} at:
+\[
+  \text{\url{https://github.com/sharifzoda4156-ops/TRSD}} \qquad (\text{release tag } \texttt{v0.2.0}).
+\]
+The core verification suite requires only the Python~3.10+ standard library (with optional GCC~13+ or Clang for C99 acceleration, Cargo/Rust for the independent verifier, and \texttt{msolve}, \texttt{Singular}, or SageMath for CAS re-runs):
+{\small
+\begin{verbatim}
+python3 -m unittest discover -s tests -v
+python3 -m experiments.example
+python3 -m experiments.example_v02
+python3 -m experiments.t26_challenge_ladder --verify-dir results/t26_challenges
+cargo test --release --manifest-path rust/Cargo.toml
+\end{verbatim}
+}
+
+{\emergencystretch=1.5em
+\bibliographystyle{alpha}
+\bibliography{references}
+}
+
+\end{document}
