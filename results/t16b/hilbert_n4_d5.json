@@ -1,0 +1,83 @@
+[
+ {
+  "n": 4,
+  "R": 2,
+  "m": 20,
+  "N": 20,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 5,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   20,
+   210,
+   1520,
+   8455,
+   38304
+  ],
+  "semiregular": [
+   1,
+   20,
+   210,
+   1520,
+   8455,
+   38304
+  ],
+  "first_divergence": null
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 28,
+  "N": 20,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 5,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   20,
+   210,
+   1512,
+   8295,
+   36624
+  ],
+  "semiregular": [
+   1,
+   20,
+   210,
+   1512,
+   8295,
+   36624
+  ],
+  "first_divergence": null
+ },
+ {
+  "n": 4,
+  "R": 2,
+  "m": 40,
+  "N": 20,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 5,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   20,
+   210,
+   1500,
+   8055,
+   34104
+  ],
+  "semiregular": [
+   1,
+   20,
+   210,
+   1500,
+   8055,
+   34104
+  ],
+  "first_divergence": null
+ }
+]

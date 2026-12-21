@@ -108,6 +108,10 @@ python3 -m experiments.t15_meet_in_the_middle
   - Модель v0.1 (`src/trsd.py`, `src/fixture.py`, `results/example.json`) не изменялась.
 - **Открытые гипотезы и следующий шаг:** средняя стойкость не доказана; аналитическая формула ряда Гильберта `M3_blkTri` при $R \ge 3, d \ge 6$ остаётся открытой. Рекомендуемый следующий шаг: **T23** (арифметизация отношения TRSD v0.2 и оценка стоимости MPCitH / VOLEitH на `(16, 8, 16, 360)` и `(251, 8, 16, 360)`), затем **T24** (ряд Гильберта `M3_blkTri`) и **T25** (минимальный stdlib-прототип ZK-доказательства знания).
 
+
+
+T16b: см. [T16b](T16b.md) (разбор просадки степени, продолжение T16); запуск требует msolve и Singular, команды в T16b.md.
+
 ## T23 · 20 декабря 2026 · Арифметизация TRSD v0.2 и оценка MPCitH / VOLEitH
 
 - Добавлены [docs/T23.md](T23.md), `experiments/t23_zk_arithmetization.py`, `tests/test_t23_zk_arithmetization.py` (6 проверок), `results/t23_zk_arithmetization.txt`; обновлены `papers/README.md`, `docs/status.md`, `README.md`.

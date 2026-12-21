@@ -1,0 +1,60 @@
+# T16b raw summary (msolve 0.10.1, Singular from passagemath-singular 10.8.17, q=32003, seed 2026, one instance per point)
+
+## msolve n=3 R=2 (N=14): structured vs dense control
+structured m=18 bardet=12 d_F4=5  16737x9388 8.7s limit=1500
+dense      m=18 bardet=12 d_F4=6+ 11788x37066 400.1s limit=400
+structured m=17 bardet=13 d_F4=6  14835x20650 6.0s limit=1500
+dense      m=17 bardet=13 d_F4=7+ 48400x111729 400.1s limit=400
+structured m=16 bardet=14 d_F4=6  23180x24103 18.2s limit=1500
+dense      m=16 bardet=14 d_F4=7+ 45671x112107 400.2s limit=400
+structured m=15 bardet=16 d_F4=6  22373x18021 27.2s limit=1500
+dense      m=15 bardet=16 d_F4=7+ 42829x112311 400.2s limit=400
+structured m=14 bardet=29 d_F4=7  80127x75899 408.2s limit=1500
+dense      m=14 bardet=29 d_F4=7+ 39919x112548 400.2s limit=400
+
+## Hilbert function of the top-degree part (HF measured / semiregular), first divergence
+n=3 R=2 m=14 N=14 dmax=6 first_divergence=None
+  HF  [1, 14, 105, 546, 2184, 7098, 19383]
+  SR  [1, 14, 105, 546, 2184, 7098, 19383]
+n=3 R=2 m=15 N=14 dmax=6 first_divergence=6
+  HF  [1, 14, 105, 545, 2170, 6993, 18930]
+  SR  [1, 14, 105, 545, 2170, 6993, 18837]
+n=3 R=2 m=16 N=14 dmax=6 first_divergence=6
+  HF  [1, 14, 105, 544, 2156, 6888, 18646]
+  SR  [1, 14, 105, 544, 2156, 6888, 18292]
+n=3 R=2 m=17 N=14 dmax=6 first_divergence=5
+  HF  [1, 14, 105, 543, 2142, 6792, 18454]
+  SR  [1, 14, 105, 543, 2142, 6783, 17748]
+n=3 R=2 m=22 N=14 dmax=6 first_divergence=4
+  HF  [1, 14, 105, 538, 2092, 6682, 18358]
+  SR  [1, 14, 105, 538, 2072, 6258, 15043]
+n=3 R=2 m=27 N=14 dmax=6 first_divergence=3
+  HF  [1, 14, 105, 536, 2092, 6682, 18358]
+  SR  [1, 14, 105, 533, 2002, 5733, 12363]
+n=4 R=2 m=20 N=20 dmax=7 first_divergence=None
+  HF  [1, 20, 210, 1520, 8455, 38304, 146490, 484500]
+  SR  [1, 20, 210, 1520, 8455, 38304, 146490, 484500]
+n=4 R=2 m=28 N=20 dmax=7 first_divergence=None
+  HF  [1, 20, 210, 1512, 8295, 36624, 134358, 417420]
+  SR  [1, 20, 210, 1512, 8295, 36624, 134358, 417420]
+n=4 R=2 m=40 N=20 dmax=7 first_divergence=6
+  HF  [1, 20, 210, 1500, 8055, 34104, 117240, 354740]
+  SR  [1, 20, 210, 1500, 8055, 34104, 116280, 319200]
+n=4 R=2 m=52 N=20 dmax=6 first_divergence=5
+  HF  [1, 20, 210, 1488, 7815, 32152, 112746]
+  SR  [1, 20, 210, 1488, 7815, 31584, 98346]
+n=4 R=2 m=64 N=20 dmax=6 first_divergence=4
+  HF  [1, 20, 210, 1476, 7667, 32016, 112666]
+  SR  [1, 20, 210, 1476, 7575, 29064, 80556]
+n=4 R=3 m=45 N=30 dmax=6 first_divergence=None
+  HF  [1, 30, 465, 4915, 39570, 257331, 1400950]
+  SR  [1, 30, 465, 4915, 39570, 257331, 1400950]
+n=5 R=2 m=26 N=26 dmax=5 first_divergence=None
+  HF  [1, 26, 351, 3250, 23075, 133380]
+  SR  [1, 26, 351, 3250, 23075, 133380]
+n=5 R=2 m=40 N=26 dmax=5 first_divergence=None
+  HF  [1, 26, 351, 3236, 22711, 128466]
+  SR  [1, 26, 351, 3236, 22711, 128466]
+n=5 R=2 m=60 N=26 dmax=5 first_divergence=None
+  HF  [1, 26, 351, 3216, 22191, 121446]
+  SR  [1, 26, 351, 3216, 22191, 121446]
