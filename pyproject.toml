@@ -1,0 +1,13 @@
+[build-system]
+requires = []
+build-backend = "_trsd_build"
+backend-path = ["."]
+
+[project]
+name = "trsd"
+version = "0.2.0"
+description = "Tensor Rank Syndrome Decoding (TRSD v0.2) research reference, cryptanalysis, and TZK2/TRSD-SIG-v1 prototype"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []

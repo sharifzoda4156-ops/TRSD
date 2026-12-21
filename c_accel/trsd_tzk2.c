@@ -41,6 +41,10 @@
 #endif
 #endif
 
+#if defined(__aarch64__) && defined(__ARM_FEATURE_CRYPTO)
+#include <arm_neon.h>
+#endif
+
 /* ========================================================================= */
 /* 0. Common utilities & secure zeroization                                  */
 /* ========================================================================= */
@@ -134,6 +138,9 @@ int trsd_tzk2_backend_info(void) {
 #endif
 #if defined(__x86_64__) && defined(__AVX2__)
     flags |= 4;
+#endif
+#if defined(__aarch64__) && defined(__ARM_FEATURE_CRYPTO)
+    flags |= 8;
 #endif
     return flags;
 }
@@ -794,6 +801,73 @@ static void aes128_enc_blocks(
     }
 }
 
+#elif defined(__aarch64__) && defined(__ARM_FEATURE_CRYPTO)
+
+typedef struct {
+    uint8x16_t rk[11];
+} aes128_ctx_t;
+
+static inline uint32_t arm64_aes_subword(uint32_t w) {
+    uint8x16_t v = vreinterpretq_u8_u32(vdupq_n_u32(w));
+    v = vaeseq_u8(v, vdupq_n_u8(0));
+    return vgetq_lane_u32(vreinterpretq_u32_u8(v), 0);
+}
+
+static inline void aes128_set_key(aes128_ctx_t *ctx, const uint8_t key[16]) {
+    static const uint32_t RCON[10] = {
+        0x01U, 0x02U, 0x04U, 0x08U, 0x10U, 0x20U, 0x40U, 0x80U, 0x1BU, 0x36U
+    };
+    uint32_t w[4];
+    memcpy(w, key, 16);
+    ctx->rk[0] = vld1q_u8(key);
+    for (int r = 0; r < 10; r++) {
+        uint32_t rot = (w[3] >> 8) | (w[3] << 24);
+        w[0] ^= arm64_aes_subword(rot) ^ RCON[r];
+        w[1] ^= w[0];
+        w[2] ^= w[1];
+        w[3] ^= w[2];
+        ctx->rk[r + 1] = vreinterpretq_u8_u32(vld1q_u32(w));
+    }
+    ct_memzero(w, sizeof(w));
+}
+
+static void aes128_enc_blocks(
+    const aes128_ctx_t *ctx, const uint8_t *in, uint8_t *out, size_t n_blocks
+) {
+    size_t i = 0;
+    for (; i + 4U <= n_blocks; i += 4U) {
+        uint8x16_t s0 = vld1q_u8(in + 16U * (i + 0U));
+        uint8x16_t s1 = vld1q_u8(in + 16U * (i + 1U));
+        uint8x16_t s2 = vld1q_u8(in + 16U * (i + 2U));
+        uint8x16_t s3 = vld1q_u8(in + 16U * (i + 3U));
+        for (int r = 0; r < 9; r++) {
+            uint8x16_t k = ctx->rk[r];
+            s0 = vaesmcq_u8(vaeseq_u8(s0, k));
+            s1 = vaesmcq_u8(vaeseq_u8(s1, k));
+            s2 = vaesmcq_u8(vaeseq_u8(s2, k));
+            s3 = vaesmcq_u8(vaeseq_u8(s3, k));
+        }
+        uint8x16_t k9 = ctx->rk[9];
+        uint8x16_t k10 = ctx->rk[10];
+        s0 = veorq_u8(vaeseq_u8(s0, k9), k10);
+        s1 = veorq_u8(vaeseq_u8(s1, k9), k10);
+        s2 = veorq_u8(vaeseq_u8(s2, k9), k10);
+        s3 = veorq_u8(vaeseq_u8(s3, k9), k10);
+        vst1q_u8(out + 16U * (i + 0U), s0);
+        vst1q_u8(out + 16U * (i + 1U), s1);
+        vst1q_u8(out + 16U * (i + 2U), s2);
+        vst1q_u8(out + 16U * (i + 3U), s3);
+    }
+    for (; i < n_blocks; i++) {
+        uint8x16_t s = vld1q_u8(in + 16U * i);
+        for (int r = 0; r < 9; r++) {
+            s = vaesmcq_u8(vaeseq_u8(s, ctx->rk[r]));
+        }
+        s = veorq_u8(vaeseq_u8(s, ctx->rk[9]), ctx->rk[10]);
+        vst1q_u8(out + 16U * i, s);
+    }
+}
+
 #else /* Portable constant-time bitsliced AES-128 (zero S-box tables) */
 
 /*
@@ -1159,6 +1233,20 @@ static inline gf128_t gf128_mul(gf128_t a, gf128_t b) {
     uint64_t c1 = (uint64_t)_mm_extract_epi64(p0, 1) ^ (uint64_t)_mm_cvtsi128_si64(pm);
     uint64_t c2 = (uint64_t)_mm_cvtsi128_si64(p2)    ^ (uint64_t)_mm_extract_epi64(pm, 1);
     uint64_t c3 = (uint64_t)_mm_extract_epi64(p2, 1);
+    return gf128_reduce256(c0, c1, c2, c3);
+}
+#elif defined(__aarch64__) && defined(__ARM_FEATURE_CRYPTO)
+static inline gf128_t gf128_mul(gf128_t a, gf128_t b) {
+    uint64x2_t p0 = vreinterpretq_u64_p128(vmull_p64((poly64_t)a.lo, (poly64_t)b.lo));
+    uint64x2_t p2 = vreinterpretq_u64_p128(vmull_p64((poly64_t)a.hi, (poly64_t)b.hi));
+    uint64x2_t pm = vreinterpretq_u64_p128(
+        vmull_p64((poly64_t)(a.lo ^ a.hi), (poly64_t)(b.lo ^ b.hi))
+    );
+    pm = veorq_u64(veorq_u64(pm, p0), p2);
+    uint64_t c0 = vgetq_lane_u64(p0, 0);
+    uint64_t c1 = vgetq_lane_u64(p0, 1) ^ vgetq_lane_u64(pm, 0);
+    uint64_t c2 = vgetq_lane_u64(p2, 0) ^ vgetq_lane_u64(pm, 1);
+    uint64_t c3 = vgetq_lane_u64(p2, 1);
     return gf128_reduce256(c0, c1, c2, c3);
 }
 #else

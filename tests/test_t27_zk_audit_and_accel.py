@@ -6,6 +6,7 @@ and optional C99 accelerator bit-for-bit equivalence.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -38,6 +39,7 @@ class T27ZKAuditAndAccelTests(unittest.TestCase):
             self.assertGreater(m["delta_rom_bits"], 128.0)
             self.assertGreater(m["combined_rom_bits"], 127.0)
 
+    @unittest.skipUnless(os.getenv("TRSD_SLOW_PYTHON") == "1", "slow pure-Python n=8 compact TZK1 test")
     def test_compact_profile_corridor_completeness_size_and_tamper(self) -> None:
         c = self.gf16_doc["corridor_n8"]
         seed_a = bytes.fromhex(c["seed_a_hex"])

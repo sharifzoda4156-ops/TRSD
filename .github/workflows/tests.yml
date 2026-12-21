@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -27,5 +27,6 @@ jobs:
           python -m experiments.example
       - name: Run tests
         env:
+          TRSD_SLOW_PYTHON: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && '1' || '0' }}
           TRSD_T34_FULL: ${{ (github.event_name != 'push' || github.ref == 'refs/heads/main') && '1' || '0' }}
         run: python -m pytest tests -v -rs

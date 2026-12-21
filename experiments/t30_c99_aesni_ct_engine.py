@@ -36,6 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 C_SRC = REPO_ROOT / "c_accel" / "trsd_tzk2.c"
 SO_PORTABLE = REPO_ROOT / "c_accel" / "libtrsd_tzk2_portable.so"
 SO_AESNI = REPO_ROOT / "c_accel" / "libtrsd_tzk2_aesni.so"
+SO_ARM64 = REPO_ROOT / "c_accel" / "libtrsd_tzk2_arm64.so"
 RESULT_PATH = REPO_ROOT / "results" / "t30_c99_aesni_ct_engine.txt"
 
 FIPS197_KATS: Tuple[Tuple[str, str, str], ...] = (
@@ -62,9 +63,10 @@ def detect_cpu_features() -> Dict[str, object]:
     if cpuinfo.is_file():
         text = cpuinfo.read_text(encoding="utf-8", errors="ignore")
         for line in text.splitlines():
-            if line.lower().startswith("model name") and ":" in line:
+            low = line.lower()
+            if low.startswith("model name") and ":" in line:
                 model = line.split(":", 1)[1].strip()
-            if line.lower().startswith("flags") and ":" in line:
+            if (low.startswith("flags") or low.startswith("features")) and ":" in line:
                 flags.update(line.split(":", 1)[1].strip().split())
     return {
         "arch": arch,
@@ -72,21 +74,28 @@ def detect_cpu_features() -> Dict[str, object]:
         "has_aes": "aes" in flags,
         "has_pclmul": "pclmulqdq" in flags,
         "has_avx2": "avx2" in flags,
+        "has_arm64_crypto": (arch in ("aarch64", "arm64") and "aes" in flags and "pmull" in flags),
     }
 
 
 def build_tzk2_c_engines(force: bool = False) -> Dict[str, Optional[TZK2CEngine]]:
     """
-    Build optional C99 portable and x86_64 AES-NI/PCLMULQDQ/AVX2 shared libraries.
+    Build optional C99 portable, x86_64 AES-NI/PCLMULQDQ/AVX2, and ARM64 Crypto shared libraries.
     Returns None entries cleanly if `gcc` is absent or CPU flags are unavailable.
     """
     out: Dict[str, Optional[TZK2CEngine]] = {
         "c99-portable": None,
         "c99-aesni-pclmul": None,
+        "c99-arm64-crypto": None,
     }
     gcc = shutil.which("gcc")
     if gcc is None or not C_SRC.is_file():
         return out
+
+    cpu = detect_cpu_features()
+    portable_flags: List[str] = []
+    if cpu["arch"] in ("aarch64", "arm64"):
+        portable_flags.append("-march=armv8-a+nocrypto")
 
     if force or not SO_PORTABLE.is_file() or SO_PORTABLE.stat().st_mtime < C_SRC.stat().st_mtime:
         subprocess.check_call(
@@ -97,6 +106,7 @@ def build_tzk2_c_engines(force: bool = False) -> Dict[str, Optional[TZK2CEngine]
                 "-Wall",
                 "-Wextra",
                 "-Werror",
+                *portable_flags,
                 "-shared",
                 "-fPIC",
                 str(C_SRC),
@@ -106,7 +116,6 @@ def build_tzk2_c_engines(force: bool = False) -> Dict[str, Optional[TZK2CEngine]
         )
     out["c99-portable"] = load_tzk2_c_engine(str(SO_PORTABLE))
 
-    cpu = detect_cpu_features()
     if cpu["arch"] in ("x86_64", "AMD64") and cpu["has_aes"] and cpu["has_pclmul"]:
         extra = ["-maes", "-mpclmul", "-msse4.1"]
         if cpu["has_avx2"]:
@@ -129,6 +138,26 @@ def build_tzk2_c_engines(force: bool = False) -> Dict[str, Optional[TZK2CEngine]
                 ]
             )
         out["c99-aesni-pclmul"] = load_tzk2_c_engine(str(SO_AESNI))
+
+    if cpu["has_arm64_crypto"]:
+        if force or not SO_ARM64.is_file() or SO_ARM64.stat().st_mtime < C_SRC.stat().st_mtime:
+            subprocess.check_call(
+                [
+                    gcc,
+                    "-O3",
+                    "-std=c99",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-march=armv8-a+crypto",
+                    "-shared",
+                    "-fPIC",
+                    str(C_SRC),
+                    "-o",
+                    str(SO_ARM64),
+                ]
+            )
+        out["c99-arm64-crypto"] = load_tzk2_c_engine(str(SO_ARM64))
 
     return out
 

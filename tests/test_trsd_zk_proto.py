@@ -5,6 +5,7 @@ Unit tests for T25: Direct Degree-3 Small-Field VOLEitH prototype (`src/trsd_zk_
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import unittest
 
@@ -64,6 +65,7 @@ class TRSDZKPrototypeTests(unittest.TestCase):
             self.assertEqual(p1, p2)
             self.assertTrue(verify_trsd_v02_gf16(e["n"], e["R"], e["m"], seed_a, e["y"], msg, p1))
 
+    @unittest.skipUnless(os.getenv("TRSD_SLOW_PYTHON") == "1", "slow pure-Python n=8 TZK1 test")
     def test_corridor_n8_completeness_and_exact_sizes(self) -> None:
         c = self.gf16_doc["corridor_n8"]
         seed_a = bytes.fromhex(c["seed_a_hex"])
@@ -84,6 +86,7 @@ class TRSDZKPrototypeTests(unittest.TestCase):
         self.assertEqual(len(p_small), 4953)
         self.assertTrue(verify_trsd_v02_gf16(c["n"], c["R"], c["m"], seed_a, c["y"], msg, p_small))
 
+    @unittest.skipUnless(os.getenv("TRSD_SLOW_PYTHON") == "1", "slow pure-Python n=8 TZK1 test")
     def test_corridor_n8_tamper_and_invalid_witness_rejected(self) -> None:
         c = self.gf16_doc["corridor_n8"]
         seed_a = bytes.fromhex(c["seed_a_hex"])
