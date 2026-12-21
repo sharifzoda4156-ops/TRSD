@@ -1,0 +1,176 @@
+[
+ {
+  "n": 3,
+  "R": 2,
+  "m": 14,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   546,
+   2184,
+   7098,
+   19383
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   546,
+   2184,
+   7098,
+   19383
+  ],
+  "first_divergence": null
+ },
+ {
+  "n": 3,
+  "R": 2,
+  "m": 15,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   545,
+   2170,
+   6993,
+   18930
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   545,
+   2170,
+   6993,
+   18837
+  ],
+  "first_divergence": 6
+ },
+ {
+  "n": 3,
+  "R": 2,
+  "m": 16,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   544,
+   2156,
+   6888,
+   18646
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   544,
+   2156,
+   6888,
+   18292
+  ],
+  "first_divergence": 6
+ },
+ {
+  "n": 3,
+  "R": 2,
+  "m": 17,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   543,
+   2142,
+   6792,
+   18454
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   543,
+   2142,
+   6783,
+   17748
+  ],
+  "first_divergence": 5
+ },
+ {
+  "n": 3,
+  "R": 2,
+  "m": 22,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   538,
+   2092,
+   6682,
+   18358
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   538,
+   2072,
+   6258,
+   15043
+  ],
+  "first_divergence": 4
+ },
+ {
+  "n": 3,
+  "R": 2,
+  "m": 27,
+  "N": 14,
+  "q": 32003,
+  "seed": 2026,
+  "dmax_requested": 6,
+  "timed_out": false,
+  "hilbert": [
+   1,
+   14,
+   105,
+   536,
+   2092,
+   6682,
+   18358
+  ],
+  "semiregular": [
+   1,
+   14,
+   105,
+   533,
+   2002,
+   5733,
+   12363
+  ],
+  "first_divergence": 3
+ }
+]

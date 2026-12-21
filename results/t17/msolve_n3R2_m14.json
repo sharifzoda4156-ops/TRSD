@@ -1,0 +1,40 @@
+[
+ {
+  "kind": "structured",
+  "n": 3,
+  "R": 2,
+  "m": 14,
+  "q": 32003,
+  "seed": 2026,
+  "N": 14,
+  "d_bardet": 29,
+  "rounds": 17,
+  "d_f4": 7,
+  "d_new": 7,
+  "max_rows": 80127,
+  "max_cols": 75899,
+  "timed_out": false,
+  "seconds": 408.2,
+  "basis_len": 2470,
+  "time_limit": 1500.0
+ },
+ {
+  "kind": "dense",
+  "n": 3,
+  "R": 2,
+  "m": 14,
+  "q": 32003,
+  "seed": 2026,
+  "N": 14,
+  "d_bardet": 29,
+  "rounds": 5,
+  "d_f4": 7,
+  "d_new": 7,
+  "max_rows": 39919,
+  "max_cols": 112548,
+  "timed_out": true,
+  "seconds": 400.2,
+  "basis_len": null,
+  "time_limit": 400.0
+ }
+]

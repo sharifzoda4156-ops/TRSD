@@ -62,3 +62,5 @@ CPython 3.12.16, 34 успешные проверки с T08_SOURCE и конт�
 ## T16 · 20 декабря 2026
 
 Добавлены docs/T16.md, experiments/t16_cubic_dreg.py, tests/test_t16_cubic_dreg.py, results/t16_cubic_dreg.{json,txt}. Для замера нужен msolve (`pip install passagemath-msolve`, бинарник в sage_wheels/bin); базовые тесты обходятся без него, тест запуска пропускается. Команды проверки те же. Задача T15 (meet-in-the-middle) ведётся в другой ветке. Следующий шаг указан в [T16](T16.md).
+
+T17: см. [T17](T17.md); запуск t17_degree_drop требует msolve и Singular (команды в T17.md).

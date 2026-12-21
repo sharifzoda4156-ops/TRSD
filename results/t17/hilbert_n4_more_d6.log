@@ -1,0 +1,3 @@
+{"n": 4, "R": 2, "m": 52, "N": 20, "q": 32003, "seed": 2026, "dmax_requested": 6, "timed_out": false, "hilbert": [1, 20, 210, 1488, 7815, 32152, 112746], "semiregular": [1, 20, 210, 1488, 7815, 31584, 98346], "first_divergence": 5}
+{"n": 4, "R": 2, "m": 64, "N": 20, "q": 32003, "seed": 2026, "dmax_requested": 6, "timed_out": false, "hilbert": [1, 20, 210, 1476, 7667, 32016, 112666], "semiregular": [1, 20, 210, 1476, 7575, 29064, 80556], "first_divergence": 4}
+{"n": 4, "R": 3, "m": 45, "N": 30, "q": 32003, "seed": 2026, "dmax_requested": 6, "timed_out": false, "hilbert": [1, 30, 465, 4915, 39570, 257331, 1400950], "semiregular": [1, 30, 465, 4915, 39570, 257331, 1400950], "first_divergence": null}
