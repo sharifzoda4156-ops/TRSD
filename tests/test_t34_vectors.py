@@ -5,7 +5,7 @@ import os
 import shutil
 import unittest
 
-from experiments.t30_c99_aesni_ct_engine import build_tzk2_c_engines
+from experiments.t30_c99_aesni_ct_engine import build_tzk2_c_engines, detect_cpu_features
 from experiments.t34_vectors import CASES, VECTORS, bind, inputs
 from src.trsd_zk_v2 import prove_trsd_v02_gf16_v2, verify_trsd_v02_gf16_v2
 
@@ -58,6 +58,10 @@ class T34Vectors(unittest.TestCase):
     def test_c99(self):
         engines = build_tzk2_c_engines()
         self.assertIsNotNone(engines["c99-portable"])
+        cpu = detect_cpu_features()
+        if (cpu["arch"] in ("x86_64", "AMD64")
+                and cpu["has_aes"] and cpu["has_pclmul"]):
+            self.assertIsNotNone(engines["c99-aesni-pclmul"])
         for name, engine in engines.items():
             if engine is None:
                 continue
