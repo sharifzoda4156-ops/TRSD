@@ -113,4 +113,10 @@ python3 -m experiments.t15_meet_in_the_middle
 - Добавлены [docs/T23.md](T23.md), `experiments/t23_zk_arithmetization.py`, `tests/test_t23_zk_arithmetization.py` (6 проверок), `results/t23_zk_arithmetization.txt`; обновлены `papers/README.md`, `docs/status.md`, `README.md`.
 - Показано, что прямой **Degree-3 VOLEitH / QuickSilver (S4)** без промежуточных переменных $M_a$ даёт аналитический размер доказательства **4 976 Б** (`small`) / **4 564 Б** (`small+grind`) для некалиброванной минимальной точки `(16, 8, 16, 360)` (против 55.5 КБ наивной схемы S1 и 10.4 КБ степень-2 схемы S2). Алгебраические тождества S3 и S4 проверены точно на всех 4 открытых фикстурах v0.2 над $\mathbb{F}_{16} \hookrightarrow \mathbb{F}_{2^{128}}$ и $\mathbb{F}_{251} \hookrightarrow \mathbb{F}_{251^{17}}$.
 
+## T24 · 20 декабря 2026 · Блочно-трилинейный ряд Гильберта `M3_blkTri` ($R \ge 3, d \ge 6$)
+
+- Добавлены [docs/T24.md](T24.md), `experiments/t24_block_trilinear_hilbert_r3.py`, `tests/test_t24_block_trilinear_hilbert_r3.py` (5 проверок), `results/t24_block_trilinear_hilbert_r3.txt`; обновлены `docs/status.md` и `README.md`.
+- Доказана замкнутая факторизованная формула столбцов Маколея `C_blkTri(n,R;a,b,c)` в произвольной мультистепени, доказана и точно проверена теорема о $6\binom{n-1}{2}^2\binom{n}{2}$ перекрёстных сизигиях степени 6 при $R=3, m=D_3$ (18 при $n=3$; 0 строго ниже $D_3$ и 0 при $R=4$), показано отсутствие падения $\Delta_{\text{blkTri}} \le 0$ до $d = 24$ в коридоре v0.2.
+
+
 

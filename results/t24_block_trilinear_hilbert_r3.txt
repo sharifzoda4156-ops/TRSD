@@ -1,0 +1,50 @@
+T24: Block-Trilinear Hilbert Analysis (R >= 3, d >= 6) & Cross-Block Syzygy Threshold
+==============================================================================================
+
+1. Exact degree-6 (2,2,2) Macaulay verification (q=32003, seed=2026)
+   Theorem at R=3, m=D_3: S_{R=3}^{(2,2,2)}(n) = 6 * C(n-1, 2)^2 * C(n, 2) (= 18 at n=3)
+ n  R  m D3 | Model     |  rows   cols  rank Kosz nontriv
+---------------------------------------------------------
+ 3  3 12 12 | M4_TRSD   |  3888   8280  3804   66      18
+ 3  3 12 12 | M3_blkTri |  3888   8280  3822   66       0
+ 3  3 10 12 | M4_TRSD   |  3240   8280  3195   45       0
+ 3  3 10 12 | M3_blkTri |  3240   8280  3195   45       0
+ 3  3  8 12 | M4_TRSD   |  2592   8280  2564   28       0
+ 3  3  8 12 | M3_blkTri |  2592   8280  2564   28       0
+ 3  4 12 12 | M4_TRSD   |  9216  28836  9150   66       0
+ 3  4 12 12 | M3_blkTri |  9216  28836  9150   66       0
+
+2. First block-trilinear semiregular drop Delta_blkTri(a,b,c) <= 0 (d <= 24)
+   n= 3 R= 2 m= 12 (N= 14): first drop at d= 8 mdeg=(2, 2, 4) (cols=9,342, rows=9,366)
+   n= 4 R= 2 m= 28 (N= 20): first drop at d= 9 mdeg=(2, 2, 5) (cols=276,120, rows=287,280)
+   n= 4 R= 3 m= 30 (N= 30): first drop at d=19 mdeg=(3, 5, 11) (cols=140,201,070,048, rows=141,013,337,400)
+   n= 8 R=16 m=360 (N=352): no drop for d <= 24
+   n= 8 R=16 m=392 (N=352): no drop for d <= 24
+   n= 9 R=18 m=459 (N=450): no drop for d <= 24
+   n=10 R=20 m=570 (N=560): no drop for d <= 24
+
+3. Corridor Macaulay density at minimal v0.2 point (n=8, R=16, m=360, N=352)
+ d mdeg      | log2(C_blkTri) R_Kosz/C_blkTri |  m=392 ratio
+------------------------------------------------------------
+ 3 (1, 1, 1) |          12.61        0.057398 |     0.062500
+ 4 (1, 1, 2) |          19.57        0.059012 |     0.064257
+ 5 (1, 2, 2) |          26.34        0.060636 |     0.066026
+ 6 (2, 2, 2) |          33.11        0.062422 |     0.067970
+ 7 (2, 2, 3) |          39.08        0.064253 |     0.069963
+ 8 (2, 3, 3) |          44.85        0.066205 |     0.072087
+ 9 (3, 3, 3) |          50.63        0.068428 |     0.074505
+10 (3, 3, 4) |          56.02        0.070698 |     0.076973
+12 (4, 4, 4) |          66.40        0.076072 |     0.082812
+15 (5, 5, 5) |          80.95        0.086018 |     0.093608
+18 (6, 6, 6) |          94.53        0.098977 |     0.107653
+21 (7, 7, 7) |         107.33        0.115708 |     0.125753
+
+4. Exact Singular Hilbert numerators hilb(G, 1) (m <= R*(n-1) complete intersection check)
+   n=2 R=2 m=2 M4_TRSD  : dim=6 ngb=3 hilb1=[1, 0, 0, -2, 0, 0, 1, 0]
+   n=2 R=2 m=2 M3_blkTri: dim=6 ngb=3 hilb1=[1, 0, 0, -2, 0, 0, 1, 0]
+   n=2 R=3 m=2 M4_TRSD  : dim=10 ngb=3 hilb1=[1, 0, 0, -2, 0, 0, 1, 0]
+   n=2 R=3 m=2 M3_blkTri: dim=10 ngb=3 hilb1=[1, 0, 0, -2, 0, 0, 1, 0]
+   n=3 R=2 m=3 M4_TRSD  : dim=11 ngb=22 hilb1=[1, 0, 0, -3, 0, 0, 3, 0, 0, -1, 0]
+   n=3 R=2 m=3 M3_blkTri: dim=11 ngb=22 hilb1=[1, 0, 0, -3, 0, 0, 3, 0, 0, -1, 0]
+   n=3 R=2 m=4 M4_TRSD  : dim=10 ngb=102 hilb1=[1, 0, 0, -4, 0, 0, 6, 0, 0, -4, 0, 0, 1, 0]
+   n=3 R=2 m=4 M3_blkTri: dim=10 ngb=106 hilb1=[1, 0, 0, -4, 0, 0, 6, 0, 0, -4, 0, 0, 1, 0]
