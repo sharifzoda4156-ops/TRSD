@@ -438,7 +438,7 @@ static void shake256x4_chal4(
 }
 
 /* Hash 4 equal-length streams (30-byte header + count*32-byte body) in parallel */
-static void shake256x4_tcom(
+static inline void shake256x4_tcom(
     const uint8_t salt[16],
     uint8_t rep0, uint8_t rep1, uint8_t rep2, uint8_t rep3,
     const uint8_t *coms0, const uint8_t *coms1,
@@ -508,6 +508,96 @@ static void shake256x4_tcom(
         store_le64(out1 + 8 * w, tmp[1]);
         store_le64(out2 + 8 * w, tmp[2]);
         store_le64(out3 + 8 * w, tmp[3]);
+    }
+}
+
+/* Incremental 4-way AVX2 TCOM hasher for 4 lockstep equal-depth repetitions (~1.5 KB) */
+typedef struct {
+    __m256i st[25];
+    uint8_t buf[4][SHAKE256_RATE];
+    uint8_t overflow[4][32];
+    size_t pos[4];
+    size_t ov_len[4];
+    unsigned int ready_mask;
+} shake256x4_tcom_inc_t;
+
+static inline void shake256x4_tcom_inc_init(
+    shake256x4_tcom_inc_t *ctx, const uint8_t salt[16], uint8_t rep0
+) {
+    memset(ctx, 0, sizeof(*ctx));
+    for (int lane = 0; lane < 4; lane++) {
+        memcpy(ctx->buf[lane], "TRSD-ZK2-TCOM", 13);
+        memcpy(ctx->buf[lane] + 13, salt, 16);
+        ctx->buf[lane][29] = (uint8_t)(rep0 + (uint8_t)lane);
+        ctx->pos[lane] = 30U;
+    }
+}
+
+static inline void shake256x4_tcom_inc_absorb32(
+    shake256x4_tcom_inc_t *ctx, int lane, const uint8_t com[32]
+) {
+    size_t p = ctx->pos[lane];
+    if (p + 32U < SHAKE256_RATE) {
+        memcpy(ctx->buf[lane] + p, com, 32U);
+        ctx->pos[lane] = p + 32U;
+        return;
+    }
+    size_t first = SHAKE256_RATE - p;
+    size_t rem = 32U - first;
+    memcpy(ctx->buf[lane] + p, com, first);
+    if (rem > 0U) {
+        memcpy(ctx->overflow[lane], com + first, rem);
+    }
+    ctx->ov_len[lane] = rem;
+    ctx->ready_mask |= (1U << lane);
+    if (ctx->ready_mask == 0x0FU) {
+        for (size_t w = 0; w < 17U; w++) {
+            __m256i v = _mm256_set_epi64x(
+                (long long)load_le64(ctx->buf[3] + 8U * w),
+                (long long)load_le64(ctx->buf[2] + 8U * w),
+                (long long)load_le64(ctx->buf[1] + 8U * w),
+                (long long)load_le64(ctx->buf[0] + 8U * w)
+            );
+            ctx->st[w] = _mm256_xor_si256(ctx->st[w], v);
+        }
+        keccak_f1600_x4(ctx->st);
+        for (int l = 0; l < 4; l++) {
+            size_t r = ctx->ov_len[l];
+            if (r > 0U) {
+                memcpy(ctx->buf[l], ctx->overflow[l], r);
+            }
+            ctx->pos[l] = r;
+            ctx->ov_len[l] = 0U;
+        }
+        ctx->ready_mask = 0U;
+    }
+}
+
+static inline void shake256x4_tcom_inc_finalize(
+    shake256x4_tcom_inc_t *ctx, uint8_t out4[4 * 32]
+) {
+    for (int lane = 0; lane < 4; lane++) {
+        size_t p = ctx->pos[lane];
+        memset(ctx->buf[lane] + p, 0, SHAKE256_RATE - p);
+        ctx->buf[lane][p] ^= 0x1FU;
+        ctx->buf[lane][SHAKE256_RATE - 1U] ^= 0x80U;
+    }
+    for (size_t w = 0; w < 17U; w++) {
+        __m256i v = _mm256_set_epi64x(
+            (long long)load_le64(ctx->buf[3] + 8U * w),
+            (long long)load_le64(ctx->buf[2] + 8U * w),
+            (long long)load_le64(ctx->buf[1] + 8U * w),
+            (long long)load_le64(ctx->buf[0] + 8U * w)
+        );
+        ctx->st[w] = _mm256_xor_si256(ctx->st[w], v);
+    }
+    keccak_f1600_x4(ctx->st);
+    uint64_t tmp[4];
+    for (size_t w = 0; w < 4U; w++) {
+        _mm256_storeu_si256((__m256i *)tmp, ctx->st[w]);
+        for (int lane = 0; lane < 4; lane++) {
+            store_le64(out4 + (size_t)lane * 32U + 8U * w, tmp[lane]);
+        }
     }
 }
 
@@ -1206,6 +1296,129 @@ static inline uint32_t bavc_leaf_pos(const tzk2_profile_t *p, uint32_t rep_i, ui
     return p->half_leaves * p->tau + (leaf_j - p->half_leaves) * p->tau1 + rep_i;
 }
 
+static inline void bavc_pos_to_rep_leaf(
+    const tzk2_profile_t *p, uint32_t pos, uint32_t *rep_i_out, uint32_t *leaf_j_out
+) {
+    uint32_t first_block = p->half_leaves * p->tau;
+    if (p->k_max == p->k_min || pos < first_block) {
+        *leaf_j_out = pos / p->tau;
+        *rep_i_out = pos % p->tau;
+    } else {
+        uint32_t rem = pos - first_block;
+        *leaf_j_out = p->half_leaves + (rem / p->tau1);
+        *rep_i_out = rem % p->tau1;
+    }
+}
+
+static inline uint32_t u32_msb(uint32_t x) {
+    uint32_t r = 0U;
+    while (x > 1U) {
+        x >>= 1;
+        r++;
+    }
+    return r;
+}
+
+static inline int bavc_subtree_in_pass(
+    uint32_t u, uint32_t count, uint32_t d_top, uint32_t split_pow2, int is_pow2, int pass
+) {
+    if (is_pow2) {
+        return pass == 1;
+    }
+    if (u >= count) {
+        return (pass == 0) ? (u < split_pow2) : (u >= split_pow2);
+    }
+    uint32_t h = d_top - u32_msb(u);
+    uint32_t lo = u << h;
+    uint32_t hi = ((u + 1U) << h) - 1U;
+    return (pass == 0) ? (hi >= count) : (lo < count);
+}
+
+static inline int u32_bsearch(const uint32_t *arr, size_t n, uint32_t target, size_t *idx_out) {
+    size_t lo = 0U, hi = n;
+    while (lo < hi) {
+        size_t mid = lo + ((hi - lo) >> 1);
+        if (arr[mid] == target) {
+            if (idx_out) {
+                *idx_out = mid;
+            }
+            return 1;
+        }
+        if (arr[mid] < target) {
+            lo = mid + 1U;
+        } else {
+            hi = mid;
+        }
+    }
+    return 0;
+}
+
+typedef struct {
+    uint32_t node;
+    uint8_t seed[TZK2_SEED_LEN];
+    uint8_t has_seed;
+} bavc_dfs_node_t;
+
+typedef struct {
+    uint32_t tau;
+    uint32_t n_x4_groups;
+#if defined(__x86_64__) && defined(__AVX2__)
+    shake256x4_tcom_inc_t x4[3];
+#endif
+    shake256_ctx_t scalar[TZK2_MAX_TAU];
+} tcom_stream_t;
+
+static inline void tcom_stream_init(
+    tcom_stream_t *ts, const tzk2_profile_t *prof, const uint8_t salt[16]
+) {
+    ts->tau = prof->tau;
+    uint32_t g = 0U;
+#if defined(__x86_64__) && defined(__AVX2__)
+    while ((g + 1U) * 4U <= prof->tau &&
+           prof->depths[4U * g] == prof->depths[4U * g + 1U] &&
+           prof->depths[4U * g] == prof->depths[4U * g + 2U] &&
+           prof->depths[4U * g] == prof->depths[4U * g + 3U]) {
+        shake256x4_tcom_inc_init(&ts->x4[g], salt, (uint8_t)(4U * g));
+        g++;
+    }
+#endif
+    ts->n_x4_groups = g;
+    for (uint32_t i = 4U * g; i < prof->tau; i++) {
+        uint8_t rep_b = (uint8_t)i;
+        shake256_init(&ts->scalar[i]);
+        shake256_absorb(&ts->scalar[i], (const uint8_t *)"TRSD-ZK2-TCOM", 13);
+        shake256_absorb(&ts->scalar[i], salt, 16);
+        shake256_absorb(&ts->scalar[i], &rep_b, 1);
+    }
+}
+
+static inline void tcom_stream_absorb32(
+    tcom_stream_t *ts, uint32_t rep_i, const uint8_t com[32]
+) {
+#if defined(__x86_64__) && defined(__AVX2__)
+    if (rep_i < 4U * ts->n_x4_groups) {
+        shake256x4_tcom_inc_absorb32(&ts->x4[rep_i >> 2], (int)(rep_i & 3U), com);
+        return;
+    }
+#endif
+    shake256_absorb(&ts->scalar[rep_i], com, 32U);
+}
+
+static inline void tcom_stream_finalize(
+    tcom_stream_t *ts, uint8_t tree_com_hashes[TZK2_MAX_TAU * 32U]
+) {
+    memset(tree_com_hashes, 0, TZK2_MAX_TAU * 32U);
+#if defined(__x86_64__) && defined(__AVX2__)
+    for (uint32_t g = 0U; g < ts->n_x4_groups; g++) {
+        shake256x4_tcom_inc_finalize(&ts->x4[g], tree_com_hashes + (size_t)(4U * g) * 32U);
+    }
+#endif
+    for (uint32_t i = 4U * ts->n_x4_groups; i < ts->tau; i++) {
+        shake256_finalize(&ts->scalar[i]);
+        shake256_squeeze(&ts->scalar[i], tree_com_hashes + (size_t)i * 32U, 32U);
+    }
+}
+
 static inline void bavc_expand_node_ctx(
     aes128_ctx_t *ctx,
     const uint8_t node_seed[16], const uint8_t salt[16], uint32_t node_idx,
@@ -1501,10 +1714,68 @@ static inline void bavc_leaf_eval_prekey_aesni(
 }
 #endif
 
-/* Compute canonical ascending One-Tree BAVC revealed node list */
-static size_t bavc_opening_indices_c(
+static void bavc_leaf_commit_only_ctx(
+    aes128_ctx_t *ctx,
+    const uint8_t leaf_seed[16], const uint8_t salt[16],
+    uint32_t rep_i, uint32_t leaf_j,
+    uint8_t com_out[32]
+) {
+    aes128_set_key(ctx, leaf_seed);
+    uint8_t in[32];
+    uint8_t out[32];
+    memcpy(in, salt, 16);
+    in[0] ^= 0x02U;
+    in[1] ^= (uint8_t)(rep_i);
+    in[2] ^= (uint8_t)(leaf_j >> 24);
+    in[3] ^= (uint8_t)(leaf_j >> 16);
+    in[4] ^= (uint8_t)(leaf_j >> 8);
+    in[5] ^= (uint8_t)(leaf_j);
+    memcpy(in + 16, in, 16);
+    in[16 + 7] ^= 0x01U;
+    aes128_enc_blocks(ctx, in, out, 2);
+    for (int i = 0; i < 32; i++) {
+        com_out[i] = (uint8_t)(out[i] ^ in[i]);
+    }
+    ct_memzero(in, sizeof(in));
+    ct_memzero(out, sizeof(out));
+}
+
+static void bavc_derive_node_seed(
+    aes128_ctx_t *ctx,
+    const uint8_t root_seed[16], const uint8_t salt[16],
+    uint32_t target_u,
+    uint8_t seed_out[16]
+) {
+    uint8_t cur[16];
+    uint8_t left[16];
+    uint8_t right[16];
+    memcpy(cur, root_seed, 16);
+    if (target_u > 1U) {
+        uint32_t depth = u32_msb(target_u);
+        uint32_t u = 1U;
+        for (uint32_t step = depth; step > 0U; step--) {
+            uint32_t bit = (target_u >> (step - 1U)) & 1U;
+            bavc_expand_node_ctx(ctx, cur, salt, u, left, right);
+            if (bit == 0U) {
+                memcpy(cur, left, 16);
+                u = 2U * u;
+            } else {
+                memcpy(cur, right, 16);
+                u = 2U * u + 1U;
+            }
+        }
+    }
+    memcpy(seed_out, cur, 16);
+    ct_memzero(cur, sizeof(cur));
+    ct_memzero(left, sizeof(left));
+    ct_memzero(right, sizeof(right));
+}
+
+/* Compute canonical ascending One-Tree BAVC revealed node list (and optional hidden ancestors) */
+static size_t bavc_opening_indices_with_hidden_c(
     const tzk2_profile_t *p, const uint32_t delta_indices[TZK2_MAX_TAU],
-    uint32_t revealed_out[256]
+    uint32_t revealed_out[256],
+    uint32_t *hidden_out, size_t *n_hidden_out
 ) {
     uint32_t hidden[320];
     size_t n_hid = 0;
@@ -1537,6 +1808,11 @@ static size_t bavc_opening_indices_c(
         }
     }
 
+    if (hidden_out && n_hidden_out) {
+        memcpy(hidden_out, hidden, uniq * sizeof(uint32_t));
+        *n_hidden_out = uniq;
+    }
+
     /* Binary search helper over sorted unique hidden[0..uniq-1] */
     size_t n_rev = 0;
     for (size_t i = 0; i < uniq; i++) {
@@ -1566,6 +1842,13 @@ static size_t bavc_opening_indices_c(
         }
     }
     return n_rev;
+}
+
+static size_t bavc_opening_indices_c(
+    const tzk2_profile_t *p, const uint32_t delta_indices[TZK2_MAX_TAU],
+    uint32_t revealed_out[256]
+) {
+    return bavc_opening_indices_with_hidden_c(p, delta_indices, revealed_out, NULL, NULL);
 }
 
 static void unpack_delta_indices_c(
@@ -2024,17 +2307,14 @@ int trsd_tzk2_prove(
         return -2;
     }
 
-    size_t L_tot = (size_t)prof.total_leaves;
+    uint32_t L_tot = prof.total_leaves;
     size_t tape_blocks = (tape_bytes + 15U) / 16U;
     size_t aes_buf_bytes = (2U + tape_blocks) * 16U;
     size_t n3 = (size_t)n * (size_t)n * (size_t)n;
 
-    uint8_t *tree_nodes = (uint8_t *)malloc(2U * L_tot * TZK2_SEED_LEN);
-    uint8_t *leaf_coms  = (uint8_t *)malloc(L_tot * TZK2_COM_LEN);
-    uint8_t *u_trees    = (uint8_t *)malloc((size_t)prof.tau * tape_bytes);
+    uint8_t *u_trees    = (uint8_t *)calloc((size_t)prof.tau, tape_bytes);
     uint8_t *v_planes   = (uint8_t *)calloc(128U, tape_bytes);
-    uint8_t *acc_stack  = (uint8_t *)malloc((TZK2_MAX_DEPTH + 1U) * tape_bytes);
-    uint8_t *cur_tape   = (uint8_t *)malloc(4U * tape_bytes);
+    uint8_t *cur_tape   = (uint8_t *)malloc(tape_bytes);
     uint8_t *aes_in     = (uint8_t *)malloc(aes_buf_bytes);
     uint8_t *aes_out    = (uint8_t *)malloc(aes_buf_bytes);
     uint8_t *w_packed   = (uint8_t *)malloc(wit_bytes);
@@ -2044,11 +2324,9 @@ int trsd_tzk2_prove(
     gf128_t *C_tensor   = (gf128_t *)malloc(n3 * sizeof(gf128_t));
     gf128_t *V_ext      = (gf128_t *)malloc(L_ext * sizeof(gf128_t));
 
-    if (!tree_nodes || !leaf_coms || !u_trees || !v_planes || !acc_stack ||
-        !cur_tape || !aes_in || !aes_out || !w_packed || !d_bytes || !corrs ||
-        !gamma || !C_tensor || !V_ext) {
-        free(tree_nodes); free(leaf_coms); free(u_trees); free(v_planes);
-        free(acc_stack); free(cur_tape); free(aes_in); free(aes_out);
+    if (!u_trees || !v_planes || !cur_tape || !aes_in || !aes_out || !w_packed ||
+        !d_bytes || !corrs || !gamma || !C_tensor || !V_ext) {
+        free(u_trees); free(v_planes); free(cur_tape); free(aes_in); free(aes_out);
         free(w_packed); free(d_bytes); free(corrs); free(gamma);
         free(C_tensor); free(V_ext);
         return -3;
@@ -2060,6 +2338,8 @@ int trsd_tzk2_prove(
     memset(&sec, 0, sizeof(sec));
     uint8_t *root_seed = sec.root_seed;
     aes128_ctx_t aes_ctxs[4];
+    bavc_dfs_node_t tree_nodes[24];
+    memset(tree_nodes, 0, sizeof(tree_nodes));
     compute_instance_digest(n, R, m, seed_a, y_nibbles, inst_hash);
     pack_nibbles(w_nibbles, L, w_packed);
 
@@ -2077,142 +2357,143 @@ int trsd_tzk2_prove(
         ct_memzero(&ctx, sizeof(ctx));
     }
 
-    /* 2. Build Interleaved One-Tree BAVC (AES-128 MMO) */
-    memcpy(tree_nodes + 1U * TZK2_SEED_LEN, root_seed, TZK2_SEED_LEN);
+    /* 2-4. Streaming Two-Pass DFS One-Tree BAVC (< 32 KB RAM, 0 MB tree_nodes/leaf_coms) */
+    size_t plane_offsets[TZK2_MAX_TAU];
+    tcom_stream_t tcom_stream;
     {
-        uint32_t u = 1U;
-#if defined(__x86_64__) && defined(__AES__)
-        __m128i salt_m = _mm_loadu_si128((const __m128i *)salt);
-        for (; u < 4U && u < prof.total_leaves; u++) {
-            bavc_expand_node_ctx(
-                &aes_ctxs[0],
-                tree_nodes + (size_t)u * TZK2_SEED_LEN,
-                salt, u,
-                tree_nodes + (size_t)(2U * u) * TZK2_SEED_LEN,
-                tree_nodes + (size_t)(2U * u + 1U) * TZK2_SEED_LEN
-            );
+        size_t poff = 0;
+        for (uint32_t i = 0; i < prof.tau; i++) {
+            plane_offsets[i] = poff;
+            poff += prof.depths[i];
         }
-        for (; u + 4U <= prof.total_leaves; u += 4U) {
-            bavc_expand_4nodes_aesni(aes_ctxs, tree_nodes, u, salt_m);
-        }
-#endif
-        for (; u < prof.total_leaves; u++) {
-            bavc_expand_node_ctx(
-                &aes_ctxs[0],
-                tree_nodes + (size_t)u * TZK2_SEED_LEN,
-                salt, u,
-                tree_nodes + (size_t)(2U * u) * TZK2_SEED_LEN,
-                tree_nodes + (size_t)(2U * u + 1U) * TZK2_SEED_LEN
-            );
-        }
+        tcom_stream_init(&tcom_stream, &prof, salt);
     }
 
-    /* 3. Expand all leaves (AES-128 MMO + CTR) & carry-chain VOLE accumulation */
-    size_t rep_com_offsets[TZK2_MAX_TAU];
-    size_t com_off = 0;
-    size_t plane_off = 0;
+    {
+        uint32_t d_top = u32_msb(L_tot);
+        int is_pow2 = ((L_tot & (L_tot - 1U)) == 0U);
+        uint32_t split_pow2 = is_pow2 ? L_tot : (1U << (d_top + 1U));
+        uint8_t com_tmp[TZK2_COM_LEN];
+        uint8_t batch_seeds[4][TZK2_SEED_LEN];
+        uint32_t batch_rep[4];
+        uint32_t batch_leaf[4];
+        size_t batch_cnt = 0;
 #if defined(__x86_64__) && defined(__AES__)
-    __m128i salt_m_leaf = _mm_loadu_si128((const __m128i *)salt);
+        __m128i salt_m_leaf = _mm_loadu_si128((const __m128i *)salt);
 #endif
-    for (uint32_t i = 0; i < prof.tau; i++) {
-        uint32_t depth = prof.depths[i];
-        uint32_t num_leaves = 1U << depth;
-        rep_com_offsets[i] = com_off;
-        uint8_t *coms_i = leaf_coms + com_off * TZK2_COM_LEN;
-        uint8_t *v_i = v_planes + plane_off * tape_bytes;
 
-        uint32_t j = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            if (!bavc_subtree_in_pass(1U, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                continue;
+            }
+            size_t sp = 0;
+            tree_nodes[sp].node = 1U;
+            memcpy(tree_nodes[sp].seed, root_seed, TZK2_SEED_LEN);
+            tree_nodes[sp].has_seed = 1U;
+            sp++;
+
+            while (sp > 0U) {
+                sp--;
+                bavc_dfs_node_t item = tree_nodes[sp];
+                uint32_t u = item.node;
+                if (u >= L_tot) {
+                    uint32_t rep_i = 0, leaf_j = 0;
+                    bavc_pos_to_rep_leaf(&prof, u - L_tot, &rep_i, &leaf_j);
+                    memcpy(batch_seeds[batch_cnt], item.seed, TZK2_SEED_LEN);
+                    batch_rep[batch_cnt] = rep_i;
+                    batch_leaf[batch_cnt] = leaf_j;
+                    batch_cnt++;
+
+                    if (batch_cnt == 4U) {
 #if defined(__x86_64__) && defined(__AES__)
-        for (; j + 4U <= num_leaves; j += 4U) {
-            uint32_t p0 = bavc_leaf_pos(&prof, i, j + 0U);
-            uint32_t p1 = bavc_leaf_pos(&prof, i, j + 1U);
-            uint32_t p2 = bavc_leaf_pos(&prof, i, j + 2U);
-            uint32_t p3 = bavc_leaf_pos(&prof, i, j + 3U);
-            aes128_set_key4(
-                aes_ctxs,
-                tree_nodes + (L_tot + (size_t)p0) * TZK2_SEED_LEN,
-                tree_nodes + (L_tot + (size_t)p1) * TZK2_SEED_LEN,
-                tree_nodes + (L_tot + (size_t)p2) * TZK2_SEED_LEN,
-                tree_nodes + (L_tot + (size_t)p3) * TZK2_SEED_LEN
-            );
-            for (uint32_t lane = 0; lane < 4U; lane++) {
-                uint32_t jj = j + lane;
-                bavc_leaf_eval_prekey_aesni(
-                    &aes_ctxs[lane], salt_m_leaf, i, jj, tape_bytes,
-                    coms_i + (size_t)jj * TZK2_COM_LEN, cur_tape
-                );
-                uint32_t b = 0;
-                while (((jj >> b) & 1U) != 0U) {
-                    xor_bytes(v_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                    xor_bytes(cur_tape, acc_stack + (size_t)b * tape_bytes, tape_bytes);
-                    b++;
-                }
-                memcpy(acc_stack + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-            }
-        }
+                        aes128_set_key4(
+                            aes_ctxs, batch_seeds[0], batch_seeds[1], batch_seeds[2], batch_seeds[3]
+                        );
+                        for (size_t lane = 0; lane < 4U; lane++) {
+                            uint32_t ri = batch_rep[lane];
+                            uint32_t lj = batch_leaf[lane];
+                            bavc_leaf_eval_prekey_aesni(
+                                &aes_ctxs[lane], salt_m_leaf, ri, lj, tape_bytes, com_tmp, cur_tape
+                            );
+                            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+                            xor_bytes(u_trees + (size_t)ri * tape_bytes, cur_tape, tape_bytes);
+                            uint8_t *v_i = v_planes + plane_offsets[ri] * tape_bytes;
+                            uint32_t depth = prof.depths[ri];
+                            for (uint32_t b = 0; b < depth; b++) {
+                                if (((lj >> b) & 1U) != 0U) {
+                                    xor_bytes(v_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                                }
+                            }
+                        }
+#else
+                        for (size_t lane = 0; lane < 4U; lane++) {
+                            uint32_t ri = batch_rep[lane];
+                            uint32_t lj = batch_leaf[lane];
+                            bavc_leaf_commit_and_tape_ctx(
+                                &aes_ctxs[0], batch_seeds[lane], salt, ri, lj, tape_bytes,
+                                com_tmp, cur_tape, aes_in, aes_out
+                            );
+                            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+                            xor_bytes(u_trees + (size_t)ri * tape_bytes, cur_tape, tape_bytes);
+                            uint8_t *v_i = v_planes + plane_offsets[ri] * tape_bytes;
+                            uint32_t depth = prof.depths[ri];
+                            for (uint32_t b = 0; b < depth; b++) {
+                                if (((lj >> b) & 1U) != 0U) {
+                                    xor_bytes(v_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                                }
+                            }
+                        }
 #endif
-        for (; j < num_leaves; j++) {
-            uint32_t pos = bavc_leaf_pos(&prof, i, j);
-            bavc_leaf_commit_and_tape_ctx(
-                &aes_ctxs[0],
-                tree_nodes + (L_tot + (size_t)pos) * TZK2_SEED_LEN,
-                salt, i, j, tape_bytes,
-                coms_i + (size_t)j * TZK2_COM_LEN,
-                cur_tape, aes_in, aes_out
-            );
-            uint32_t b = 0;
-            while (((j >> b) & 1U) != 0U) {
-                xor_bytes(v_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                xor_bytes(cur_tape, acc_stack + (size_t)b * tape_bytes, tape_bytes);
-                b++;
+                        batch_cnt = 0;
+                    }
+                } else {
+                    uint8_t left_s[TZK2_SEED_LEN], right_s[TZK2_SEED_LEN];
+                    bavc_expand_node_ctx(&aes_ctxs[0], item.seed, salt, u, left_s, right_s);
+                    uint32_t right = 2U * u + 1U;
+                    uint32_t left = 2U * u;
+                    if (bavc_subtree_in_pass(right, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                        tree_nodes[sp].node = right;
+                        memcpy(tree_nodes[sp].seed, right_s, TZK2_SEED_LEN);
+                        tree_nodes[sp].has_seed = 1U;
+                        sp++;
+                    }
+                    if (bavc_subtree_in_pass(left, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                        tree_nodes[sp].node = left;
+                        memcpy(tree_nodes[sp].seed, left_s, TZK2_SEED_LEN);
+                        tree_nodes[sp].has_seed = 1U;
+                        sp++;
+                    }
+                    ct_memzero(left_s, sizeof(left_s));
+                    ct_memzero(right_s, sizeof(right_s));
+                }
             }
-            memcpy(acc_stack + (size_t)b * tape_bytes, cur_tape, tape_bytes);
         }
-        memcpy(u_trees + (size_t)i * tape_bytes, acc_stack + (size_t)depth * tape_bytes, tape_bytes);
-        com_off += num_leaves;
-        plane_off += depth;
+
+        for (size_t lane = 0; lane < batch_cnt; lane++) {
+            uint32_t ri = batch_rep[lane];
+            uint32_t lj = batch_leaf[lane];
+            bavc_leaf_commit_and_tape_ctx(
+                &aes_ctxs[0], batch_seeds[lane], salt, ri, lj, tape_bytes,
+                com_tmp, cur_tape, aes_in, aes_out
+            );
+            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+            xor_bytes(u_trees + (size_t)ri * tape_bytes, cur_tape, tape_bytes);
+            uint8_t *v_i = v_planes + plane_offsets[ri] * tape_bytes;
+            uint32_t depth = prof.depths[ri];
+            for (uint32_t b = 0; b < depth; b++) {
+                if (((lj >> b) & 1U) != 0U) {
+                    xor_bytes(v_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                }
+            }
+        }
+        ct_memzero(batch_seeds, sizeof(batch_seeds));
+        ct_memzero(com_tmp, sizeof(com_tmp));
     }
     ct_memzero(aes_ctxs, sizeof(aes_ctxs));
 
-    /* 4. Compute per-repetition TCOM hashes (4-way AVX2 when available) & CROOT */
     uint8_t tree_com_hashes[TZK2_MAX_TAU * 32U];
-    memset(tree_com_hashes, 0, sizeof(tree_com_hashes));
-    uint32_t i_rep = 0;
-#if defined(__x86_64__) && defined(__AVX2__)
-    while (i_rep + 4U <= prof.tau &&
-           prof.depths[i_rep] == prof.depths[i_rep + 1] &&
-           prof.depths[i_rep] == prof.depths[i_rep + 2] &&
-           prof.depths[i_rep] == prof.depths[i_rep + 3]) {
-        size_t body_len = (size_t)(1U << prof.depths[i_rep]) * TZK2_COM_LEN;
-        shake256x4_tcom(
-            salt,
-            (uint8_t)(i_rep + 0U), (uint8_t)(i_rep + 1U),
-            (uint8_t)(i_rep + 2U), (uint8_t)(i_rep + 3U),
-            leaf_coms + rep_com_offsets[i_rep + 0U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 1U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 2U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 3U] * TZK2_COM_LEN,
-            body_len,
-            tree_com_hashes + (size_t)(i_rep + 0U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 1U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 2U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 3U) * 32U
-        );
-        i_rep += 4U;
-    }
-#endif
-    for (; i_rep < prof.tau; i_rep++) {
-        size_t body_len = (size_t)(1U << prof.depths[i_rep]) * TZK2_COM_LEN;
-        uint8_t rep_b = (uint8_t)i_rep;
-        shake256_ctx_t ctx;
-        shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-TCOM", 13);
-        shake256_absorb(&ctx, salt, 16);
-        shake256_absorb(&ctx, &rep_b, 1);
-        shake256_absorb(&ctx, leaf_coms + rep_com_offsets[i_rep] * TZK2_COM_LEN, body_len);
-        shake256_finalize(&ctx);
-        shake256_squeeze(&ctx, tree_com_hashes + (size_t)i_rep * 32U, 32);
-    }
+    tcom_stream_finalize(&tcom_stream, tree_com_hashes);
+    ct_memzero(&tcom_stream, sizeof(tcom_stream));
 
     uint8_t com_root[32];
     {
@@ -2322,7 +2603,7 @@ int trsd_tzk2_prove(
     memcpy(proof_out + pos, corrs, corr_len); pos += corr_len;
 
     for (size_t k = 0; k < n_revealed; k++) {
-        memcpy(proof_out + pos, tree_nodes + (size_t)revealed[k] * TZK2_SEED_LEN, TZK2_SEED_LEN);
+        bavc_derive_node_seed(&aes_ctxs[0], root_seed, salt, revealed[k], proof_out + pos);
         pos += TZK2_SEED_LEN;
     }
     size_t pad_nodes = (size_t)prof.t_open - n_revealed;
@@ -2331,8 +2612,13 @@ int trsd_tzk2_prove(
         pos += pad_nodes * TZK2_SEED_LEN;
     }
     for (uint32_t i = 0; i < prof.tau; i++) {
-        const uint8_t *hc = leaf_coms + (rep_com_offsets[i] + (size_t)delta_indices[i]) * TZK2_COM_LEN;
-        memcpy(proof_out + pos, hc, TZK2_COM_LEN);
+        uint8_t leaf_seed[TZK2_SEED_LEN];
+        uint32_t leaf_u = L_tot + bavc_leaf_pos(&prof, i, delta_indices[i]);
+        bavc_derive_node_seed(&aes_ctxs[0], root_seed, salt, leaf_u, leaf_seed);
+        bavc_leaf_commit_only_ctx(
+            &aes_ctxs[0], leaf_seed, salt, i, delta_indices[i], proof_out + pos
+        );
+        ct_memzero(leaf_seed, sizeof(leaf_seed));
         pos += TZK2_COM_LEN;
     }
     *proof_len_out = pos;
@@ -2341,18 +2627,16 @@ cleanup:
     ct_memzero(root_seed, sizeof(sec.root_seed));
     ct_memzero(&sec, sizeof(sec));
     ct_memzero(aes_ctxs, sizeof(aes_ctxs));
-    ct_memzero(tree_nodes, 2U * L_tot * TZK2_SEED_LEN);
-    ct_memzero(leaf_coms, L_tot * TZK2_COM_LEN);
+    ct_memzero(tree_nodes, sizeof(tree_nodes));
     ct_memzero(u_trees, (size_t)prof.tau * tape_bytes);
     ct_memzero(v_planes, 128U * tape_bytes);
-    ct_memzero(acc_stack, (TZK2_MAX_DEPTH + 1U) * tape_bytes);
-    ct_memzero(cur_tape, 4U * tape_bytes);
+    ct_memzero(cur_tape, tape_bytes);
     ct_memzero(aes_in, aes_buf_bytes);
     ct_memzero(aes_out, aes_buf_bytes);
     ct_memzero(w_packed, wit_bytes);
     ct_memzero(V_ext, L_ext * sizeof(gf128_t));
-    free(tree_nodes); free(leaf_coms); free(u_trees); free(v_planes);
-    free(acc_stack); free(cur_tape); free(aes_in); free(aes_out);
+    free(u_trees); free(v_planes);
+    free(cur_tape); free(aes_in); free(aes_out);
     free(w_packed); free(d_bytes); free(corrs); free(gamma);
     free(C_tensor); free(V_ext);
     return rc;
@@ -2420,8 +2704,12 @@ int trsd_tzk2_verify(
     gf128_t delta = gf128_load_le(chal_raw);
     uint32_t delta_indices[TZK2_MAX_TAU];
     uint32_t revealed[256];
+    uint32_t hidden_anc[320];
+    size_t n_hidden = 0;
     unpack_delta_indices_c(delta, &prof, delta_indices);
-    size_t n_revealed = bavc_opening_indices_c(&prof, delta_indices, revealed);
+    size_t n_revealed = bavc_opening_indices_with_hidden_c(
+        &prof, delta_indices, revealed, hidden_anc, &n_hidden
+    );
     if (n_revealed > (size_t)prof.t_open) {
         return 0;
     }
@@ -2436,257 +2724,232 @@ int trsd_tzk2_verify(
         return 0;
     }
 
-    /* 2. Reconstruct all-but-tau leaves from single One-Tree opening */
-    size_t L_tot = (size_t)prof.total_leaves;
+    /* 2-4. Streaming Two-Pass DFS One-Tree BAVC reconstruction (< 32 KB peak heap) */
+    uint32_t L_tot = prof.total_leaves;
     size_t tape_blocks = (tape_bytes + 15U) / 16U;
     size_t aes_buf_bytes = (2U + tape_blocks) * 16U;
     size_t n3 = (size_t)n * (size_t)n * (size_t)n;
 
-    uint8_t *tree_nodes  = (uint8_t *)malloc(2U * L_tot * TZK2_SEED_LEN);
-    uint8_t *node_known  = (uint8_t *)calloc(2U * L_tot, 1U);
-    uint8_t *leaf_coms   = (uint8_t *)malloc(L_tot * TZK2_COM_LEN);
-    uint8_t *q_planes    = (uint8_t *)calloc(128U, tape_bytes);
-    uint8_t *acc_stack   = (uint8_t *)malloc((TZK2_MAX_DEPTH + 1U) * tape_bytes);
-    uint8_t *cur_tape    = (uint8_t *)malloc(tape_bytes);
-    uint8_t *aes_in      = (uint8_t *)malloc(aes_buf_bytes);
-    uint8_t *aes_out     = (uint8_t *)malloc(aes_buf_bytes);
-    gf128_t *gamma       = (gf128_t *)malloc((size_t)m * sizeof(gf128_t));
-    gf128_t *C_tensor    = (gf128_t *)malloc(n3 * sizeof(gf128_t));
-    gf128_t *Q_ext       = (gf128_t *)malloc(L_ext * sizeof(gf128_t));
-    gf128_t *Q_wit       = (gf128_t *)malloc(L * sizeof(gf128_t));
+    uint8_t *q_planes = (uint8_t *)calloc(128U, tape_bytes);
+    uint8_t *cur_tape = (uint8_t *)malloc(tape_bytes);
+    uint8_t *aes_in   = (uint8_t *)malloc(aes_buf_bytes);
+    uint8_t *aes_out  = (uint8_t *)malloc(aes_buf_bytes);
+    gf128_t *gamma    = NULL;
+    gf128_t *C_tensor = NULL;
+    gf128_t *Q_ext    = NULL;
+    gf128_t *Q_wit    = NULL;
 
-    if (!tree_nodes || !node_known || !leaf_coms || !q_planes || !acc_stack ||
-        !cur_tape || !aes_in || !aes_out || !gamma || !C_tensor || !Q_ext || !Q_wit) {
-        free(tree_nodes); free(node_known); free(leaf_coms); free(q_planes);
-        free(acc_stack); free(cur_tape); free(aes_in); free(aes_out);
-        free(gamma); free(C_tensor); free(Q_ext); free(Q_wit);
+    if (!q_planes || !cur_tape || !aes_in || !aes_out) {
+        free(q_planes); free(cur_tape); free(aes_in); free(aes_out);
         return -1;
     }
 
     int valid = 0;
     aes128_ctx_t aes_ctxs[4];
-    for (size_t k = 0; k < n_revealed; k++) {
-        uint32_t u = revealed[k];
-        memcpy(tree_nodes + (size_t)u * TZK2_SEED_LEN, bavc_nodes_bytes + k * TZK2_SEED_LEN, TZK2_SEED_LEN);
-        node_known[u] = 1U;
-    }
+    size_t plane_offsets[TZK2_MAX_TAU];
+    tcom_stream_t tcom_stream;
     {
-        uint32_t u = 1U;
-#if defined(__x86_64__) && defined(__AES__)
-        __m128i salt_m = _mm_loadu_si128((const __m128i *)salt);
-        for (; u < 4U && u < prof.total_leaves; u++) {
-            if (node_known[u]) {
-                bavc_expand_node_ctx(
-                    &aes_ctxs[0],
-                    tree_nodes + (size_t)u * TZK2_SEED_LEN,
-                    salt, u,
-                    tree_nodes + (size_t)(2U * u) * TZK2_SEED_LEN,
-                    tree_nodes + (size_t)(2U * u + 1U) * TZK2_SEED_LEN
-                );
-                node_known[2U * u] = 1U;
-                node_known[2U * u + 1U] = 1U;
-            }
+        size_t poff = 0;
+        for (uint32_t i = 0; i < prof.tau; i++) {
+            plane_offsets[i] = poff;
+            poff += prof.depths[i];
         }
-        for (; u + 4U <= prof.total_leaves; u += 4U) {
-            if (node_known[u] && node_known[u + 1U] && node_known[u + 2U] && node_known[u + 3U]) {
-                bavc_expand_4nodes_aesni(aes_ctxs, tree_nodes, u, salt_m);
-                memset(node_known + 2U * u, 1, 8U);
-            } else {
-                for (uint32_t lane = 0; lane < 4U; lane++) {
-                    uint32_t uu = u + lane;
-                    if (node_known[uu]) {
-                        bavc_expand_node_ctx(
-                            &aes_ctxs[0],
-                            tree_nodes + (size_t)uu * TZK2_SEED_LEN,
-                            salt, uu,
-                            tree_nodes + (size_t)(2U * uu) * TZK2_SEED_LEN,
-                            tree_nodes + (size_t)(2U * uu + 1U) * TZK2_SEED_LEN
+        tcom_stream_init(&tcom_stream, &prof, salt);
+    }
+
+    {
+        uint32_t d_top = u32_msb(L_tot);
+        int is_pow2 = ((L_tot & (L_tot - 1U)) == 0U);
+        uint32_t split_pow2 = is_pow2 ? L_tot : (1U << (d_top + 1U));
+        bavc_dfs_node_t dfs_stack[24];
+        uint8_t com_tmp[TZK2_COM_LEN];
+        uint8_t batch_seeds[4][TZK2_SEED_LEN];
+        uint32_t batch_rep[4];
+        uint32_t batch_leaf[4];
+        size_t batch_cnt = 0;
+#if defined(__x86_64__) && defined(__AES__)
+        __m128i salt_m_vleaf = _mm_loadu_si128((const __m128i *)salt);
+#endif
+
+        for (int pass = 0; pass < 2; pass++) {
+            if (!bavc_subtree_in_pass(1U, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                continue;
+            }
+            size_t sp = 0;
+            dfs_stack[sp].node = 1U;
+            dfs_stack[sp].has_seed = 0U;
+            sp++;
+
+            while (sp > 0U) {
+                sp--;
+                bavc_dfs_node_t item = dfs_stack[sp];
+                uint32_t u = item.node;
+
+                if (!item.has_seed) {
+                    if (u32_bsearch(hidden_anc, n_hidden, u, NULL)) {
+                        if (u >= L_tot) {
+                            /* Flush pending batch before absorbing hidden leaf commitment */
+                            for (size_t lane = 0; lane < batch_cnt; lane++) {
+                                uint32_t ri = batch_rep[lane];
+                                uint32_t lj = batch_leaf[lane];
+                                bavc_leaf_commit_and_tape_ctx(
+                                    &aes_ctxs[0], batch_seeds[lane], salt, ri, lj, tape_bytes,
+                                    com_tmp, cur_tape, aes_in, aes_out
+                                );
+                                tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+                                uint32_t diff = lj ^ delta_indices[ri];
+                                uint8_t *q_i = q_planes + plane_offsets[ri] * tape_bytes;
+                                uint32_t depth = prof.depths[ri];
+                                for (uint32_t b = 0; b < depth; b++) {
+                                    if (((diff >> b) & 1U) != 0U) {
+                                        xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                                    }
+                                }
+                            }
+                            batch_cnt = 0;
+
+                            uint32_t rep_i = 0, leaf_j = 0;
+                            bavc_pos_to_rep_leaf(&prof, u - L_tot, &rep_i, &leaf_j);
+                            tcom_stream_absorb32(
+                                &tcom_stream,
+                                rep_i,
+                                hid_coms_bytes + (size_t)rep_i * TZK2_COM_LEN
+                            );
+                        } else {
+                            uint32_t right = 2U * u + 1U;
+                            uint32_t left = 2U * u;
+                            if (bavc_subtree_in_pass(right, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                                dfs_stack[sp].node = right;
+                                dfs_stack[sp].has_seed = 0U;
+                                sp++;
+                            }
+                            if (bavc_subtree_in_pass(left, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                                dfs_stack[sp].node = left;
+                                dfs_stack[sp].has_seed = 0U;
+                                sp++;
+                            }
+                        }
+                        continue;
+                    }
+                    size_t rev_idx = 0;
+                    if (!u32_bsearch(revealed, n_revealed, u, &rev_idx)) {
+                        goto done;
+                    }
+                    dfs_stack[sp].node = u;
+                    memcpy(
+                        dfs_stack[sp].seed,
+                        bavc_nodes_bytes + rev_idx * TZK2_SEED_LEN,
+                        TZK2_SEED_LEN
+                    );
+                    dfs_stack[sp].has_seed = 1U;
+                    sp++;
+                    continue;
+                }
+
+                if (u >= L_tot) {
+                    uint32_t rep_i = 0, leaf_j = 0;
+                    bavc_pos_to_rep_leaf(&prof, u - L_tot, &rep_i, &leaf_j);
+                    memcpy(batch_seeds[batch_cnt], item.seed, TZK2_SEED_LEN);
+                    batch_rep[batch_cnt] = rep_i;
+                    batch_leaf[batch_cnt] = leaf_j;
+                    batch_cnt++;
+
+                    if (batch_cnt == 4U) {
+#if defined(__x86_64__) && defined(__AES__)
+                        aes128_set_key4(
+                            aes_ctxs, batch_seeds[0], batch_seeds[1], batch_seeds[2], batch_seeds[3]
                         );
-                        node_known[2U * uu] = 1U;
-                        node_known[2U * uu + 1U] = 1U;
+                        for (size_t lane = 0; lane < 4U; lane++) {
+                            uint32_t ri = batch_rep[lane];
+                            uint32_t lj = batch_leaf[lane];
+                            bavc_leaf_eval_prekey_aesni(
+                                &aes_ctxs[lane], salt_m_vleaf, ri, lj, tape_bytes, com_tmp, cur_tape
+                            );
+                            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+                            uint32_t diff = lj ^ delta_indices[ri];
+                            uint8_t *q_i = q_planes + plane_offsets[ri] * tape_bytes;
+                            uint32_t depth = prof.depths[ri];
+                            for (uint32_t b = 0; b < depth; b++) {
+                                if (((diff >> b) & 1U) != 0U) {
+                                    xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                                }
+                            }
+                        }
+#else
+                        for (size_t lane = 0; lane < 4U; lane++) {
+                            uint32_t ri = batch_rep[lane];
+                            uint32_t lj = batch_leaf[lane];
+                            bavc_leaf_commit_and_tape_ctx(
+                                &aes_ctxs[0], batch_seeds[lane], salt, ri, lj, tape_bytes,
+                                com_tmp, cur_tape, aes_in, aes_out
+                            );
+                            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+                            uint32_t diff = lj ^ delta_indices[ri];
+                            uint8_t *q_i = q_planes + plane_offsets[ri] * tape_bytes;
+                            uint32_t depth = prof.depths[ri];
+                            for (uint32_t b = 0; b < depth; b++) {
+                                if (((diff >> b) & 1U) != 0U) {
+                                    xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                                }
+                            }
+                        }
+#endif
+                        batch_cnt = 0;
+                    }
+                } else {
+                    uint8_t left_s[TZK2_SEED_LEN], right_s[TZK2_SEED_LEN];
+                    bavc_expand_node_ctx(&aes_ctxs[0], item.seed, salt, u, left_s, right_s);
+                    uint32_t right = 2U * u + 1U;
+                    uint32_t left = 2U * u;
+                    if (bavc_subtree_in_pass(right, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                        dfs_stack[sp].node = right;
+                        memcpy(dfs_stack[sp].seed, right_s, TZK2_SEED_LEN);
+                        dfs_stack[sp].has_seed = 1U;
+                        sp++;
+                    }
+                    if (bavc_subtree_in_pass(left, L_tot, d_top, split_pow2, is_pow2, pass)) {
+                        dfs_stack[sp].node = left;
+                        memcpy(dfs_stack[sp].seed, left_s, TZK2_SEED_LEN);
+                        dfs_stack[sp].has_seed = 1U;
+                        sp++;
                     }
                 }
             }
         }
-#endif
-        for (; u < prof.total_leaves; u++) {
-            if (node_known[u]) {
-                bavc_expand_node_ctx(
-                    &aes_ctxs[0],
-                    tree_nodes + (size_t)u * TZK2_SEED_LEN,
-                    salt, u,
-                    tree_nodes + (size_t)(2U * u) * TZK2_SEED_LEN,
-                    tree_nodes + (size_t)(2U * u + 1U) * TZK2_SEED_LEN
-                );
-                node_known[2U * u] = 1U;
-                node_known[2U * u + 1U] = 1U;
+
+        for (size_t lane = 0; lane < batch_cnt; lane++) {
+            uint32_t ri = batch_rep[lane];
+            uint32_t lj = batch_leaf[lane];
+            bavc_leaf_commit_and_tape_ctx(
+                &aes_ctxs[0], batch_seeds[lane], salt, ri, lj, tape_bytes,
+                com_tmp, cur_tape, aes_in, aes_out
+            );
+            tcom_stream_absorb32(&tcom_stream, ri, com_tmp);
+            uint32_t diff = lj ^ delta_indices[ri];
+            uint8_t *q_i = q_planes + plane_offsets[ri] * tape_bytes;
+            uint32_t depth = prof.depths[ri];
+            for (uint32_t b = 0; b < depth; b++) {
+                if (((diff >> b) & 1U) != 0U) {
+                    xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
+                }
             }
         }
     }
 
-    /* 3. Recompute leaf commitments and Q bit-planes via carry-chain fold */
-    size_t rep_com_offsets[TZK2_MAX_TAU];
-    size_t com_off = 0;
-    size_t plane_off = 0;
-#if defined(__x86_64__) && defined(__AES__)
-    __m128i salt_m_vleaf = _mm_loadu_si128((const __m128i *)salt);
-#endif
-    for (uint32_t i = 0; i < prof.tau; i++) {
-        uint32_t depth = prof.depths[i];
-        uint32_t num_leaves = 1U << depth;
+    for (uint32_t i = 1U; i < prof.tau; i++) {
+        const uint8_t *corr_i = corrs_bytes + (size_t)(i - 1U) * tape_bytes;
+        uint8_t *q_i = q_planes + plane_offsets[i] * tape_bytes;
         uint32_t hid = delta_indices[i];
-        rep_com_offsets[i] = com_off;
-        uint8_t *coms_i = leaf_coms + com_off * TZK2_COM_LEN;
-        uint8_t *q_i = q_planes + plane_off * tape_bytes;
-        const uint8_t *hid_com = hid_coms_bytes + (size_t)i * TZK2_COM_LEN;
-
-        uint32_t j = 0;
-#if defined(__x86_64__) && defined(__AES__)
-        for (; j + 4U <= num_leaves; j += 4U) {
-            if (hid < j || hid >= j + 4U) {
-                size_t u0 = L_tot + (size_t)bavc_leaf_pos(&prof, i, j + 0U);
-                size_t u1 = L_tot + (size_t)bavc_leaf_pos(&prof, i, j + 1U);
-                size_t u2 = L_tot + (size_t)bavc_leaf_pos(&prof, i, j + 2U);
-                size_t u3 = L_tot + (size_t)bavc_leaf_pos(&prof, i, j + 3U);
-                if (!node_known[u0] || !node_known[u1] || !node_known[u2] || !node_known[u3]) {
-                    goto done;
-                }
-                aes128_set_key4(
-                    aes_ctxs,
-                    tree_nodes + u0 * TZK2_SEED_LEN,
-                    tree_nodes + u1 * TZK2_SEED_LEN,
-                    tree_nodes + u2 * TZK2_SEED_LEN,
-                    tree_nodes + u3 * TZK2_SEED_LEN
-                );
-                for (uint32_t lane = 0; lane < 4U; lane++) {
-                    uint32_t jj = j + lane;
-                    bavc_leaf_eval_prekey_aesni(
-                        &aes_ctxs[lane], salt_m_vleaf, i, jj, tape_bytes,
-                        coms_i + (size_t)jj * TZK2_COM_LEN, cur_tape
-                    );
-                    uint32_t b = 0;
-                    while (((jj >> b) & 1U) != 0U) {
-                        xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                        xor_bytes(cur_tape, acc_stack + (size_t)b * tape_bytes, tape_bytes);
-                        b++;
-                    }
-                    memcpy(acc_stack + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                }
-            } else {
-                for (uint32_t lane = 0; lane < 4U; lane++) {
-                    uint32_t jj = j + lane;
-                    size_t node_u = L_tot + (size_t)bavc_leaf_pos(&prof, i, jj);
-                    if (jj == hid) {
-                        if (node_known[node_u]) {
-                            goto done;
-                        }
-                        memcpy(coms_i + (size_t)jj * TZK2_COM_LEN, hid_com, TZK2_COM_LEN);
-                        memset(cur_tape, 0, tape_bytes);
-                    } else {
-                        if (!node_known[node_u]) {
-                            goto done;
-                        }
-                        aes128_set_key(&aes_ctxs[0], tree_nodes + node_u * TZK2_SEED_LEN);
-                        bavc_leaf_eval_prekey_aesni(
-                            &aes_ctxs[0], salt_m_vleaf, i, jj, tape_bytes,
-                            coms_i + (size_t)jj * TZK2_COM_LEN, cur_tape
-                        );
-                    }
-                    uint32_t b = 0;
-                    while (((jj >> b) & 1U) != 0U) {
-                        xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                        xor_bytes(cur_tape, acc_stack + (size_t)b * tape_bytes, tape_bytes);
-                        b++;
-                    }
-                    memcpy(acc_stack + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                }
-            }
-        }
-#endif
-        for (; j < num_leaves; j++) {
-            uint32_t pos = bavc_leaf_pos(&prof, i, j);
-            size_t node_u = L_tot + (size_t)pos;
-            if (j == hid) {
-                if (node_known[node_u]) {
-                    goto done;
-                }
-                memcpy(coms_i + (size_t)j * TZK2_COM_LEN, hid_com, TZK2_COM_LEN);
-                memset(cur_tape, 0, tape_bytes);
-            } else {
-                if (!node_known[node_u]) {
-                    goto done;
-                }
-                bavc_leaf_commit_and_tape_ctx(
-                    &aes_ctxs[0],
-                    tree_nodes + node_u * TZK2_SEED_LEN,
-                    salt, i, j, tape_bytes,
-                    coms_i + (size_t)j * TZK2_COM_LEN,
-                    cur_tape, aes_in, aes_out
-                );
-            }
-            uint32_t b = 0;
-            while (((j >> b) & 1U) != 0U) {
-                xor_bytes(q_i + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-                xor_bytes(cur_tape, acc_stack + (size_t)b * tape_bytes, tape_bytes);
-                b++;
-            }
-            memcpy(acc_stack + (size_t)b * tape_bytes, cur_tape, tape_bytes);
-        }
-
-        /* Convert partial (u_partial, v_partial) to q_i[b] = XOR_{bit_b(j^hid)==1} T_j */
-        const uint8_t *u_partial = acc_stack + (size_t)depth * tape_bytes;
-        const uint8_t *corr_i = (i > 0U) ? (corrs_bytes + (size_t)(i - 1U) * tape_bytes) : NULL;
+        uint32_t depth = prof.depths[i];
         for (uint32_t b = 0; b < depth; b++) {
             if (((hid >> b) & 1U) != 0U) {
-                xor_bytes(q_i + (size_t)b * tape_bytes, u_partial, tape_bytes);
-                if (corr_i != NULL) {
-                    xor_bytes(q_i + (size_t)b * tape_bytes, corr_i, tape_bytes);
-                }
+                xor_bytes(q_i + (size_t)b * tape_bytes, corr_i, tape_bytes);
             }
         }
-        com_off += num_leaves;
-        plane_off += depth;
     }
 
-    /* 4. Recompute TCOM hashes (4-way AVX2 when available) & CROOT */
     uint8_t tree_com_hashes[TZK2_MAX_TAU * 32U];
-    memset(tree_com_hashes, 0, sizeof(tree_com_hashes));
-    uint32_t i_rep = 0;
-#if defined(__x86_64__) && defined(__AVX2__)
-    while (i_rep + 4U <= prof.tau &&
-           prof.depths[i_rep] == prof.depths[i_rep + 1] &&
-           prof.depths[i_rep] == prof.depths[i_rep + 2] &&
-           prof.depths[i_rep] == prof.depths[i_rep + 3]) {
-        size_t body_len = (size_t)(1U << prof.depths[i_rep]) * TZK2_COM_LEN;
-        shake256x4_tcom(
-            salt,
-            (uint8_t)(i_rep + 0U), (uint8_t)(i_rep + 1U),
-            (uint8_t)(i_rep + 2U), (uint8_t)(i_rep + 3U),
-            leaf_coms + rep_com_offsets[i_rep + 0U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 1U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 2U] * TZK2_COM_LEN,
-            leaf_coms + rep_com_offsets[i_rep + 3U] * TZK2_COM_LEN,
-            body_len,
-            tree_com_hashes + (size_t)(i_rep + 0U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 1U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 2U) * 32U,
-            tree_com_hashes + (size_t)(i_rep + 3U) * 32U
-        );
-        i_rep += 4U;
-    }
-#endif
-    for (; i_rep < prof.tau; i_rep++) {
-        size_t body_len = (size_t)(1U << prof.depths[i_rep]) * TZK2_COM_LEN;
-        uint8_t rep_b = (uint8_t)i_rep;
-        shake256_ctx_t ctx;
-        shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-TCOM", 13);
-        shake256_absorb(&ctx, salt, 16);
-        shake256_absorb(&ctx, &rep_b, 1);
-        shake256_absorb(&ctx, leaf_coms + rep_com_offsets[i_rep] * TZK2_COM_LEN, body_len);
-        shake256_finalize(&ctx);
-        shake256_squeeze(&ctx, tree_com_hashes + (size_t)i_rep * 32U, 32);
-    }
+    tcom_stream_finalize(&tcom_stream, tree_com_hashes);
 
     uint8_t com_root[32];
     {
@@ -2696,6 +2959,26 @@ int trsd_tzk2_verify(
         shake256_absorb(&ctx, tree_com_hashes, (size_t)prof.tau * 32U);
         shake256_finalize(&ctx);
         shake256_squeeze(&ctx, com_root, 32);
+    }
+
+    /* Assemble Q_ext and immediately release q_planes / BAVC scratch to keep peak RAM < 32 KB */
+    Q_ext = (gf128_t *)malloc(L_ext * sizeof(gf128_t));
+    if (!Q_ext) {
+        valid = -1;
+        goto done;
+    }
+    assemble_ext_vector_ct(q_planes, tape_bytes, L_ext, Q_ext);
+    free(q_planes); q_planes = NULL;
+    free(cur_tape); cur_tape = NULL;
+    free(aes_in);   aes_in = NULL;
+    free(aes_out);  aes_out = NULL;
+
+    gamma    = (gf128_t *)malloc((size_t)m * sizeof(gf128_t));
+    C_tensor = (gf128_t *)malloc(n3 * sizeof(gf128_t));
+    Q_wit    = (gf128_t *)malloc(L * sizeof(gf128_t));
+    if (!gamma || !C_tensor || !Q_wit) {
+        valid = -1;
+        goto done;
     }
 
     uint8_t inst_hash[32];
@@ -2724,8 +3007,6 @@ int trsd_tzk2_verify(
     }
 
     /* 6. Assemble Q_wit, Q*_0, Q*_1 and check H2 */
-    assemble_ext_vector_ct(q_planes, tape_bytes, L_ext, Q_ext);
-
     gf128_t d_e1 = delta;
     gf128_t d_e2 = gf128_mul(delta, GF16_E2);
     gf128_t d_e4 = gf128_mul(delta, GF16_E4);
@@ -2778,8 +3059,7 @@ int trsd_tzk2_verify(
     valid = (diff == 0U) ? 1 : 0;
 
 done:
-    free(tree_nodes); free(node_known); free(leaf_coms); free(q_planes);
-    free(acc_stack); free(cur_tape); free(aes_in); free(aes_out);
+    free(q_planes); free(cur_tape); free(aes_in); free(aes_out);
     free(gamma); free(C_tensor); free(Q_ext); free(Q_wit);
     return valid;
 }
