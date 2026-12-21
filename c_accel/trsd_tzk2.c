@@ -62,6 +62,27 @@ static void ct_memzero(void *ptr, size_t len) {
     }
 }
 
+/* Constant-time 0/1 bit -> 0 / ~0ULL mask with compiler value barrier */
+static inline uint64_t ct_mask64_bit(uint64_t bit) {
+    uint64_t m = -(bit & 1ULL);
+#if defined(__GNUC__) || defined(__clang__)
+    __asm__ __volatile__("" : "+r"(m));
+#else
+    volatile uint64_t vm = m;
+    m = vm;
+#endif
+    return m;
+}
+
+static inline int ct_memcmp_eq(const uint8_t *a, const uint8_t *b, size_t len) {
+    uint64_t diff = 0ULL;
+    for (size_t i = 0; i < len; i++) {
+        diff |= (uint64_t)(a[i] ^ b[i]);
+    }
+    uint64_t nz = (diff | (uint64_t)(-(int64_t)diff)) >> 63;
+    return (int)(1ULL ^ (nz & 1ULL));
+}
+
 static inline uint64_t load_le64(const uint8_t *p) {
     return ((uint64_t)p[0])
          | ((uint64_t)p[1] << 8)
@@ -1053,10 +1074,10 @@ static inline gf128_t gf128_mul(gf128_t a, gf128_t b) {
 #else
 static inline void clmul64_ct(uint64_t a, uint64_t b, uint64_t *lo, uint64_t *hi) {
     uint64_t rlo = 0, rhi = 0;
-    uint64_t m0 = -(uint64_t)(b & 1ULL);
+    uint64_t m0 = ct_mask64_bit(b & 1ULL);
     rlo ^= a & m0;
     for (int i = 1; i < 64; i++) {
-        uint64_t mask = -(uint64_t)((b >> i) & 1ULL);
+        uint64_t mask = ct_mask64_bit((b >> i) & 1ULL);
         rlo ^= (a << i) & mask;
         rhi ^= (a >> (64 - i)) & mask;
     }
@@ -1088,10 +1109,10 @@ static inline gf128_t gf128_mul_z_pow(gf128_t a, unsigned int s) {
 
 /* Branchless, table-free GF(16) -> GF(2^128) embedding */
 static inline gf128_t ct_gf16_emb(uint8_t nib) {
-    uint64_t m0 = -(uint64_t)(nib & 1U);
-    uint64_t m1 = -(uint64_t)((nib >> 1) & 1U);
-    uint64_t m2 = -(uint64_t)((nib >> 2) & 1U);
-    uint64_t m3 = -(uint64_t)((nib >> 3) & 1U);
+    uint64_t m0 = ct_mask64_bit((uint64_t)(nib & 1U));
+    uint64_t m1 = ct_mask64_bit((uint64_t)((nib >> 1) & 1U));
+    uint64_t m2 = ct_mask64_bit((uint64_t)((nib >> 2) & 1U));
+    uint64_t m3 = ct_mask64_bit((uint64_t)((nib >> 3) & 1U));
     gf128_t out;
     out.lo = (GF16_E1.lo & m0) ^ (GF16_E2.lo & m1) ^ (GF16_E4.lo & m2) ^ (GF16_E8.lo & m3);
     out.hi = (GF16_E1.hi & m0) ^ (GF16_E2.hi & m1) ^ (GF16_E4.hi & m2) ^ (GF16_E8.hi & m3);
@@ -1102,10 +1123,10 @@ static inline gf128_t ct_gf16_emb(uint8_t nib) {
 static inline gf128_t ct_gf128_mul_gf16_basis(
     gf128_t g1, gf128_t g2, gf128_t g4, gf128_t g8, uint8_t nib
 ) {
-    uint64_t m0 = -(uint64_t)(nib & 1U);
-    uint64_t m1 = -(uint64_t)((nib >> 1) & 1U);
-    uint64_t m2 = -(uint64_t)((nib >> 2) & 1U);
-    uint64_t m3 = -(uint64_t)((nib >> 3) & 1U);
+    uint64_t m0 = ct_mask64_bit((uint64_t)(nib & 1U));
+    uint64_t m1 = ct_mask64_bit((uint64_t)((nib >> 1) & 1U));
+    uint64_t m2 = ct_mask64_bit((uint64_t)((nib >> 2) & 1U));
+    uint64_t m3 = ct_mask64_bit((uint64_t)((nib >> 3) & 1U));
     gf128_t out;
     out.lo = (g1.lo & m0) ^ (g2.lo & m1) ^ (g4.lo & m2) ^ (g8.lo & m3);
     out.hi = (g1.hi & m0) ^ (g2.hi & m1) ^ (g4.hi & m2) ^ (g8.hi & m3);
@@ -1208,6 +1229,8 @@ static inline void bavc_expand_node_ctx(
         left_out[i]  = (uint8_t)(out[i] ^ in[i]);
         right_out[i] = (uint8_t)(out[16 + i] ^ in[16 + i]);
     }
+    ct_memzero(in, sizeof(in));
+    ct_memzero(out, sizeof(out));
 }
 
 static inline void bavc_leaf_commit_and_tape_ctx(
@@ -1251,6 +1274,8 @@ static inline void bavc_leaf_commit_and_tape_ctx(
         com_out[i] = (uint8_t)(scratch_out[i] ^ scratch_in[i]);
     }
     memcpy(tape_out, scratch_out + 32, tape_bytes);
+    ct_memzero(base_com, sizeof(base_com));
+    ct_memzero(base_tape, sizeof(base_tape));
 }
 
 #if defined(__x86_64__) && defined(__AES__)
@@ -1898,6 +1923,81 @@ static inline void xor_bytes(uint8_t *dst, const uint8_t *src, size_t n) {
 /* 6. Public C API: trsd_tzk2_prove & trsd_tzk2_verify                       */
 /* ========================================================================= */
 
+typedef struct {
+    uint8_t root_seed[16];
+    gf128_t u_star0;
+    gf128_t v_star0;
+    gf128_t u_star1;
+    gf128_t v_star1;
+    gf128_t A0;
+    gf128_t A1;
+    gf128_t A2;
+    gf128_t A0_tilde;
+    uint8_t A0_b[16];
+    shake256_ctx_t h2_ctx;
+} tzk2_secret_locals_t;
+
+static int tzk2_grind_chal_bounded(
+    const uint8_t h2[32],
+    const tzk2_profile_t *prof,
+    uint32_t max_ctr,
+    uint32_t *ctr_out,
+    uint32_t delta_indices[TZK2_MAX_TAU],
+    uint32_t revealed[256],
+    size_t *n_revealed_out
+) {
+    uint16_t w_mask = (uint16_t)((1U << prof->w_grind) - 1U);
+    uint8_t chal_in[49];
+    memcpy(chal_in, "TRSD-ZK2-CHAL", 13);
+    memcpy(chal_in + 13, h2, 32);
+
+    uint64_t limit = (uint64_t)max_ctr;
+    uint64_t c = 0ULL;
+
+#if defined(__x86_64__) && defined(__AVX2__)
+    while (c + 3ULL <= limit) {
+        uint8_t raw4[4][18];
+        shake256x4_chal4(chal_in, (uint32_t)c, raw4);
+        for (uint32_t lane = 0; lane < 4U; lane++) {
+            uint16_t w_bits = (uint16_t)(((uint16_t)raw4[lane][16] << 8) | raw4[lane][17]);
+            if ((w_bits & w_mask) == 0U) {
+                gf128_t delta = gf128_load_le(raw4[lane]);
+                unpack_delta_indices_c(delta, prof, delta_indices);
+                size_t n_rev = bavc_opening_indices_c(prof, delta_indices, revealed);
+                if (n_rev <= (size_t)prof->t_open) {
+                    *ctr_out = (uint32_t)(c + (uint64_t)lane);
+                    *n_revealed_out = n_rev;
+                    return 0;
+                }
+            }
+        }
+        c += 4ULL;
+    }
+#endif
+    for (; c <= limit; c++) {
+        store_be32(chal_in + 45, (uint32_t)c);
+        uint8_t raw[18];
+        shake256_ctx_t ctx;
+        shake256_init(&ctx);
+        shake256_absorb(&ctx, chal_in, 49);
+        shake256_finalize(&ctx);
+        shake256_squeeze(&ctx, raw, 18);
+
+        uint16_t w_bits = (uint16_t)(((uint16_t)raw[16] << 8) | raw[17]);
+        if ((w_bits & w_mask) == 0U) {
+            gf128_t delta = gf128_load_le(raw);
+            unpack_delta_indices_c(delta, prof, delta_indices);
+            size_t n_rev = bavc_opening_indices_c(prof, delta_indices, revealed);
+            if (n_rev <= (size_t)prof->t_open) {
+                *ctr_out = (uint32_t)c;
+                *n_revealed_out = n_rev;
+                return 0;
+            }
+        }
+    }
+    return -6;
+}
+
 int trsd_tzk2_prove(
     int n, int R, int m,
     const uint8_t *seed_a,
@@ -1956,7 +2056,9 @@ int trsd_tzk2_prove(
 
     int rc = 0;
     uint8_t inst_hash[32];
-    uint8_t root_seed[16];
+    tzk2_secret_locals_t sec;
+    memset(&sec, 0, sizeof(sec));
+    uint8_t *root_seed = sec.root_seed;
     aes128_ctx_t aes_ctxs[4];
     compute_instance_digest(n, R, m, seed_a, y_nibbles, inst_hash);
     pack_nibbles(w_nibbles, L, w_packed);
@@ -2163,101 +2265,49 @@ int trsd_tzk2_prove(
     /* 7. Constant-time VOLE extension assembly & degree-3 QuickSilver coefficients */
     assemble_ext_vector_ct(v_planes, tape_bytes, L_ext, V_ext);
 
-    gf128_t u_star0 = { 0ULL, 0ULL }, v_star0 = { 0ULL, 0ULL };
-    gf128_t u_star1 = { 0ULL, 0ULL }, v_star1 = { 0ULL, 0ULL };
     for (unsigned int s = 0; s < 32U; s++) {
         size_t idx0 = L + (size_t)s;
         size_t idx1 = L + 32U + (size_t)s;
         uint8_t nib0 = (uint8_t)((u0[idx0 >> 1] >> ((idx0 & 1U) * 4U)) & 0x0FU);
         uint8_t nib1 = (uint8_t)((u0[idx1 >> 1] >> ((idx1 & 1U) * 4U)) & 0x0FU);
-        u_star0 = gf128_xor(u_star0, gf128_mul_z_pow(ct_gf16_emb(nib0), s));
-        v_star0 = gf128_xor(v_star0, gf128_mul_z_pow(V_ext[idx0], s));
-        u_star1 = gf128_xor(u_star1, gf128_mul_z_pow(ct_gf16_emb(nib1), s));
-        v_star1 = gf128_xor(v_star1, gf128_mul_z_pow(V_ext[idx1], s));
+        sec.u_star0 = gf128_xor(sec.u_star0, gf128_mul_z_pow(ct_gf16_emb(nib0), s));
+        sec.v_star0 = gf128_xor(sec.v_star0, gf128_mul_z_pow(V_ext[idx0], s));
+        sec.u_star1 = gf128_xor(sec.u_star1, gf128_mul_z_pow(ct_gf16_emb(nib1), s));
+        sec.v_star1 = gf128_xor(sec.v_star1, gf128_mul_z_pow(V_ext[idx1], s));
     }
 
-    gf128_t A0, A1, A2;
-    if (prover_deg3_coeffs_ct(C_tensor, n, R, w_nibbles, V_ext, &A0, &A1, &A2) != 0) {
+    if (prover_deg3_coeffs_ct(C_tensor, n, R, w_nibbles, V_ext, &sec.A0, &sec.A1, &sec.A2) != 0) {
         rc = -5;
         goto cleanup;
     }
-    gf128_t A0_tilde = gf128_xor(A0, v_star0);
-    gf128_t A1_tilde = gf128_xor(gf128_xor(A1, u_star0), v_star1);
-    gf128_t A2_tilde = gf128_xor(A2, u_star1);
+    sec.A0_tilde = gf128_xor(sec.A0, sec.v_star0);
+    gf128_t A1_tilde = gf128_xor(gf128_xor(sec.A1, sec.u_star0), sec.v_star1);
+    gf128_t A2_tilde = gf128_xor(sec.A2, sec.u_star1);
 
-    uint8_t A0_b[16], A1_b[16], A2_b[16];
-    gf128_store_le(A0_b, A0_tilde);
+    uint8_t A1_b[16], A2_b[16];
+    gf128_store_le(sec.A0_b, sec.A0_tilde);
     gf128_store_le(A1_b, A1_tilde);
     gf128_store_le(A2_b, A2_tilde);
 
-    /* 8. Fiat-Shamir H2 -> lightweight grinding over CHAL (w_grind + T_open) */
+    /* 8. Fiat-Shamir H2 -> bounded lightweight grinding over CHAL (w_grind + T_open) */
     uint8_t h2[32];
-    {
-        shake256_ctx_t ctx;
-        shake256_init(&ctx);
-        shake256_absorb(&ctx, (const uint8_t *)"TRSD-ZK2-H2", 11);
-        shake256_absorb(&ctx, h1, 32);
-        shake256_absorb(&ctx, A0_b, 16);
-        shake256_absorb(&ctx, A1_b, 16);
-        shake256_absorb(&ctx, A2_b, 16);
-        shake256_finalize(&ctx);
-        shake256_squeeze(&ctx, h2, 32);
-    }
+    shake256_init(&sec.h2_ctx);
+    shake256_absorb(&sec.h2_ctx, (const uint8_t *)"TRSD-ZK2-H2", 11);
+    shake256_absorb(&sec.h2_ctx, h1, 32);
+    shake256_absorb(&sec.h2_ctx, sec.A0_b, 16);
+    shake256_absorb(&sec.h2_ctx, A1_b, 16);
+    shake256_absorb(&sec.h2_ctx, A2_b, 16);
+    shake256_finalize(&sec.h2_ctx);
+    shake256_squeeze(&sec.h2_ctx, h2, 32);
 
     uint32_t ctr = 0;
     uint32_t delta_indices[TZK2_MAX_TAU];
     uint32_t revealed[256];
     size_t n_revealed = 0;
-    uint16_t w_mask = (uint16_t)((1U << prof.w_grind) - 1U);
-    uint8_t chal_in[49];
-    memcpy(chal_in, "TRSD-ZK2-CHAL", 13);
-    memcpy(chal_in + 13, h2, 32);
-
-#if defined(__x86_64__) && defined(__AVX2__)
-    for (;;) {
-        uint8_t raw4[4][18];
-        shake256x4_chal4(chal_in, ctr, raw4);
-        int found = 0;
-        for (uint32_t lane = 0; lane < 4U; lane++) {
-            uint16_t w_bits = (uint16_t)(((uint16_t)raw4[lane][16] << 8) | raw4[lane][17]);
-            if ((w_bits & w_mask) == 0U) {
-                gf128_t delta = gf128_load_le(raw4[lane]);
-                unpack_delta_indices_c(delta, &prof, delta_indices);
-                n_revealed = bavc_opening_indices_c(&prof, delta_indices, revealed);
-                if (n_revealed <= (size_t)prof.t_open) {
-                    ctr += lane;
-                    found = 1;
-                    break;
-                }
-            }
-        }
-        if (found) {
-            break;
-        }
-        ctr += 4U;
+    rc = tzk2_grind_chal_bounded(h2, &prof, 0xFFFFFFFFU, &ctr, delta_indices, revealed, &n_revealed);
+    if (rc != 0) {
+        goto cleanup;
     }
-#else
-    for (;;) {
-        store_be32(chal_in + 45, ctr);
-        uint8_t raw[18];
-        shake256_ctx_t ctx;
-        shake256_init(&ctx);
-        shake256_absorb(&ctx, chal_in, 49);
-        shake256_finalize(&ctx);
-        shake256_squeeze(&ctx, raw, 18);
-
-        uint16_t w_bits = (uint16_t)(((uint16_t)raw[16] << 8) | raw[17]);
-        if ((w_bits & w_mask) == 0U) {
-            gf128_t delta = gf128_load_le(raw);
-            unpack_delta_indices_c(delta, &prof, delta_indices);
-            n_revealed = bavc_opening_indices_c(&prof, delta_indices, revealed);
-            if (n_revealed <= (size_t)prof.t_open) {
-                break;
-            }
-        }
-        ctr++;
-    }
-#endif
 
     /* 9. Serialize fixed-length TZK2 proof */
     size_t pos = 0;
@@ -2288,7 +2338,8 @@ int trsd_tzk2_prove(
     *proof_len_out = pos;
 
 cleanup:
-    ct_memzero(root_seed, sizeof(root_seed));
+    ct_memzero(root_seed, sizeof(sec.root_seed));
+    ct_memzero(&sec, sizeof(sec));
     ct_memzero(aes_ctxs, sizeof(aes_ctxs));
     ct_memzero(tree_nodes, 2U * L_tot * TZK2_SEED_LEN);
     ct_memzero(leaf_coms, L_tot * TZK2_COM_LEN);
@@ -2732,3 +2783,416 @@ done:
     free(gamma); free(C_tensor); free(Q_ext); free(Q_wit);
     return valid;
 }
+
+/* ========================================================================= */
+/* 7. Constant-time TRSD-SIG-v1 API (n=8, q=16, R=16, m=360) & dudect audit  */
+/* ========================================================================= */
+
+/* Branchless, table-free GF(16) = F_2[x]/(x^4 + x + 1) multiplication */
+static inline uint8_t ct_gf16_mul(uint8_t a, uint8_t b) {
+    uint64_t acc = 0ULL;
+    uint64_t aa = (uint64_t)(a & 0x0FU);
+    for (unsigned int i = 0; i < 4U; i++) {
+        uint64_t m = ct_mask64_bit((uint64_t)((b >> i) & 1U));
+        acc ^= aa & m;
+        uint64_t hi = ct_mask64_bit((aa >> 3) & 1ULL);
+        aa = ((aa << 1) ^ (0x13ULL & hi)) & 0x0FULL;
+    }
+    return (uint8_t)(acc & 0x0FU);
+}
+
+/* Branchless check that all 48 vectors of 8 GF(16) nibbles (4 bytes each) are nonzero */
+static inline int ct_check_48_nonzero_vectors(const uint8_t w_packed[192]) {
+    uint64_t all_ok = 1ULL;
+    for (size_t v = 0; v < 48U; v++) {
+        uint64_t x = (uint64_t)w_packed[4U * v]
+                   | ((uint64_t)w_packed[4U * v + 1U] << 8)
+                   | ((uint64_t)w_packed[4U * v + 2U] << 16)
+                   | ((uint64_t)w_packed[4U * v + 3U] << 24);
+        uint64_t nz = (x | (uint64_t)(-(int64_t)x)) >> 63;
+        all_ok &= ct_mask64_bit(nz) & 1ULL;
+    }
+    return (int)(all_ok & 1ULL);
+}
+
+/*
+ * Constant-time (branchless, table-free) expansion of T(W) and measurement
+ * y = A(seed_a) * vec(T(W)) for the fixed TRSD-SIG-v1 parameters (8, 16, 16, 360).
+ * Returns 1 if all 48 witness vectors are nonzero, 0 otherwise.
+ */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+int trsd_sig_v1_public_from_packed(
+    const uint8_t seed_a[32],
+    const uint8_t w_packed[192],
+    uint8_t y_packed_out[180]
+) {
+    int nz_ok = ct_check_48_nonzero_vectors(w_packed);
+
+    uint8_t w_nib[384];
+    for (size_t i = 0; i < 192U; i++) {
+        w_nib[2U * i]      = (uint8_t)(w_packed[i] & 0x0FU);
+        w_nib[2U * i + 1U] = (uint8_t)((w_packed[i] >> 4) & 0x0FU);
+    }
+
+    uint8_t T[512];
+    memset(T, 0, sizeof(T));
+    for (size_t term = 0; term < 16U; term++) {
+        const uint8_t *u = w_nib + term * 24U;
+        const uint8_t *v = u + 8U;
+        const uint8_t *w = u + 16U;
+        for (size_t i = 0; i < 8U; i++) {
+            uint8_t ui = u[i];
+            for (size_t j = 0; j < 8U; j++) {
+                uint8_t uv = ct_gf16_mul(ui, v[j]);
+                size_t base = i * 64U + j * 8U;
+                for (size_t k = 0; k < 8U; k++) {
+                    T[base + k] ^= ct_gf16_mul(uv, w[k]);
+                }
+            }
+        }
+    }
+
+    uint8_t prefix[50];
+    memcpy(prefix, "TRSD-v0.2-A\0", 12);
+    store_be16(prefix + 12, 16U);
+    store_be16(prefix + 14, 8U);
+    store_be16(prefix + 16, 360U);
+    memcpy(prefix + 18, seed_a, 32);
+
+    uint8_t y_nib[360];
+    size_t l = 0;
+#if defined(__x86_64__) && defined(__AVX2__)
+    uint8_t rows4[4][256];
+    for (; l + 4U <= 360U; l += 4U) {
+        shake256x4_expand_rows(prefix, (uint16_t)l, 256U, rows4[0], rows4[1], rows4[2], rows4[3]);
+        for (size_t lane = 0; lane < 4U; lane++) {
+            uint8_t acc = 0U;
+            const uint8_t *rb = rows4[lane];
+            for (size_t bi = 0; bi < 256U; bi++) {
+                uint8_t b = rb[bi];
+                acc ^= ct_gf16_mul(T[2U * bi], (uint8_t)(b & 0x0FU));
+                acc ^= ct_gf16_mul(T[2U * bi + 1U], (uint8_t)((b >> 4) & 0x0FU));
+            }
+            y_nib[l + lane] = acc;
+        }
+    }
+#endif
+    uint8_t row_buf[256];
+    for (; l < 360U; l++) {
+        uint8_t row_be[2];
+        store_be16(row_be, (uint16_t)l);
+        shake256_ctx_t ctx;
+        shake256_init(&ctx);
+        shake256_absorb(&ctx, prefix, 50);
+        shake256_absorb(&ctx, row_be, 2);
+        shake256_finalize(&ctx);
+        shake256_squeeze(&ctx, row_buf, 256U);
+
+        uint8_t acc = 0U;
+        for (size_t bi = 0; bi < 256U; bi++) {
+            uint8_t b = row_buf[bi];
+            acc ^= ct_gf16_mul(T[2U * bi], (uint8_t)(b & 0x0FU));
+            acc ^= ct_gf16_mul(T[2U * bi + 1U], (uint8_t)((b >> 4) & 0x0FU));
+        }
+        y_nib[l] = acc;
+    }
+
+    for (size_t i = 0; i < 180U; i++) {
+        y_packed_out[i] = (uint8_t)((y_nib[2U * i] & 0x0FU) | ((y_nib[2U * i + 1U] & 0x0FU) << 4));
+    }
+
+    ct_memzero(w_nib, sizeof(w_nib));
+    ct_memzero(T, sizeof(T));
+    ct_memzero(y_nib, sizeof(y_nib));
+    return nz_ok;
+}
+
+int trsd_sig_v1_keygen(
+    const uint8_t seed_a[32],
+    const uint8_t w_packed[192],
+    uint8_t pk_out[212]
+) {
+    memcpy(pk_out, seed_a, 32);
+    return trsd_sig_v1_public_from_packed(seed_a, w_packed, pk_out + 32);
+}
+
+static size_t sig_v1_expected_len(int profile_id) {
+    if (profile_id == 11) return 4841U;
+    if (profile_id == 12) return 4361U;
+    if (profile_id == 13) return 3849U;
+    return 0U;
+}
+
+static void store_be64(uint8_t *p, uint64_t v) {
+    p[0] = (uint8_t)(v >> 56);
+    p[1] = (uint8_t)(v >> 48);
+    p[2] = (uint8_t)(v >> 40);
+    p[3] = (uint8_t)(v >> 32);
+    p[4] = (uint8_t)(v >> 24);
+    p[5] = (uint8_t)(v >> 16);
+    p[6] = (uint8_t)(v >> 8);
+    p[7] = (uint8_t)(v);
+}
+
+static uint8_t *sig_v1_build_bound(
+    int profile_id, const uint8_t pk[212], const uint8_t *msg, size_t msg_len, size_t *bound_len_out
+) {
+    size_t blen = 233U + msg_len;
+    uint8_t *buf = (uint8_t *)malloc(blen);
+    if (!buf) {
+        return NULL;
+    }
+    memcpy(buf, "TRSD-SIG-v1\0", 12);
+    buf[12] = (uint8_t)profile_id;
+    memcpy(buf + 13, pk, 212);
+    store_be64(buf + 225, (uint64_t)msg_len);
+    if (msg_len > 0U) {
+        memcpy(buf + 233, msg, msg_len);
+    }
+    *bound_len_out = blen;
+    return buf;
+}
+
+int trsd_sig_v1_verify(
+    int profile_id,
+    const uint8_t pk[212],
+    const uint8_t *msg, size_t msg_len,
+    const uint8_t *proof, size_t proof_len
+) {
+    size_t exp_len = sig_v1_expected_len(profile_id);
+    if (exp_len == 0U || proof_len != exp_len) {
+        return 0;
+    }
+    if (memcmp(proof, "TZK2", 4) != 0 || proof[4] != (uint8_t)profile_id) {
+        return 0;
+    }
+    uint8_t y_nib[360];
+    for (size_t i = 0; i < 180U; i++) {
+        y_nib[2U * i]      = (uint8_t)(pk[32U + i] & 0x0FU);
+        y_nib[2U * i + 1U] = (uint8_t)((pk[32U + i] >> 4) & 0x0FU);
+    }
+    size_t blen = 0;
+    uint8_t *bound = sig_v1_build_bound(profile_id, pk, msg, msg_len, &blen);
+    if (!bound) {
+        return 0;
+    }
+    int ok = trsd_tzk2_verify(8, 16, 360, pk, y_nib, bound, blen, proof, proof_len);
+    free(bound);
+    return (ok == 1) ? 1 : 0;
+}
+
+int trsd_sig_v1_sign(
+    int profile_id,
+    const uint8_t pk[212],
+    const uint8_t w_packed[192],
+    const uint8_t *msg, size_t msg_len,
+    const uint8_t salt[16],
+    uint8_t *proof_out, size_t proof_cap, size_t *proof_len_out
+) {
+    size_t exp_len = sig_v1_expected_len(profile_id);
+    if (exp_len == 0U || proof_cap < exp_len) {
+        return -1;
+    }
+
+    uint8_t y_check[180];
+    int nz_ok = trsd_sig_v1_public_from_packed(pk, w_packed, y_check);
+    int pk_ok = ct_memcmp_eq(y_check, pk + 32, 180U);
+    ct_memzero(y_check, sizeof(y_check));
+    if ((nz_ok & pk_ok) == 0) {
+        return -7;
+    }
+
+    uint8_t y_nib[360];
+    uint8_t w_nib[384];
+    for (size_t i = 0; i < 180U; i++) {
+        y_nib[2U * i]      = (uint8_t)(pk[32U + i] & 0x0FU);
+        y_nib[2U * i + 1U] = (uint8_t)((pk[32U + i] >> 4) & 0x0FU);
+    }
+    for (size_t i = 0; i < 192U; i++) {
+        w_nib[2U * i]      = (uint8_t)(w_packed[i] & 0x0FU);
+        w_nib[2U * i + 1U] = (uint8_t)((w_packed[i] >> 4) & 0x0FU);
+    }
+
+    size_t blen = 0;
+    uint8_t *bound = sig_v1_build_bound(profile_id, pk, msg, msg_len, &blen);
+    if (!bound) {
+        ct_memzero(w_nib, sizeof(w_nib));
+        return -3;
+    }
+
+    int rc = trsd_tzk2_prove(
+        8, 16, 360, pk, y_nib, w_nib, bound, blen, profile_id, salt,
+        proof_out, proof_cap, proof_len_out
+    );
+    ct_memzero(w_nib, sizeof(w_nib));
+
+    if (rc == 0) {
+        int v_ok = trsd_tzk2_verify(8, 16, 360, pk, y_nib, bound, blen, proof_out, *proof_len_out);
+        if (v_ok != 1) {
+            ct_memzero(proof_out, exp_len);
+            rc = -8;
+        }
+    }
+    free(bound);
+    return rc;
+}
+
+/* Test hook for verifying ctr <= max_ctr exhaustion returns -6 cleanly */
+int trsd_tzk2_grind_limit_check(
+    const uint8_t h2[32], int profile_id, uint32_t max_ctr, uint32_t *ctr_out
+) {
+    tzk2_profile_t prof;
+    if (get_profile(profile_id, &prof) != 0) {
+        return -1;
+    }
+    uint32_t delta_indices[TZK2_MAX_TAU];
+    uint32_t revealed[256];
+    size_t n_revealed = 0;
+    return tzk2_grind_chal_bounded(h2, &prof, max_ctr, ctr_out, delta_indices, revealed, &n_revealed);
+}
+
+/* Isolated constant-time primitives & cycle timer for dudect / Welch's t-test audit */
+static inline uint64_t read_cycle_counter(void) {
+#if defined(__x86_64__) || defined(_M_X64)
+    uint32_t lo, hi;
+    __asm__ __volatile__("lfence\n\trdtsc" : "=a"(lo), "=d"(hi) :: "memory");
+    return ((uint64_t)hi << 32) | (uint64_t)lo;
+#elif defined(__aarch64__)
+    uint64_t val;
+    __asm__ __volatile__("isb\n\tmrs %0, cntvct_el0" : "=r"(val) :: "memory");
+    return val;
+#else
+    return 0ULL;
+#endif
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+void trsd_tzk2_audit_deg3_ct(
+    const uint8_t *C_bytes,
+    const uint8_t w_packed[192],
+    const uint8_t *V_bytes,
+    uint8_t out_48[48]
+) {
+    gf128_t C[512];
+    gf128_t V[384];
+    uint8_t w_nib[384];
+    for (size_t i = 0; i < 512U; i++) {
+        C[i] = gf128_load_le(C_bytes + i * 16U);
+    }
+    for (size_t i = 0; i < 384U; i++) {
+        V[i] = gf128_load_le(V_bytes + i * 16U);
+    }
+    for (size_t i = 0; i < 192U; i++) {
+        w_nib[2U * i]      = (uint8_t)(w_packed[i] & 0x0FU);
+        w_nib[2U * i + 1U] = (uint8_t)((w_packed[i] >> 4) & 0x0FU);
+    }
+    gf128_t A0, A1, A2;
+    (void)prover_deg3_coeffs_ct(C, 8, 16, w_nib, V, &A0, &A1, &A2);
+    gf128_store_le(out_48, A0);
+    gf128_store_le(out_48 + 16, A1);
+    gf128_store_le(out_48 + 32, A2);
+    ct_memzero(w_nib, sizeof(w_nib));
+    ct_memzero(V, sizeof(V));
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((noinline))
+#endif
+void trsd_tzk2_audit_aes128_ct(const uint8_t key[16], const uint8_t pt[16], uint8_t ct[16]) {
+    trsd_tzk2_aes128_block(key, pt, ct);
+}
+
+/*
+ * Interleaved dudect timing collector:
+ *   mode 0: aes128_block(key=sec, pt=pub[0..15])
+ *   mode 1: prover_deg3_coeffs_ct(C=pub[0..8191], w_packed=sec[0..191], V=pub[8192..14335])
+ *   mode 2: trsd_sig_v1_public_from_packed(seed_a=pub[0..31], w_packed=sec[0..191])
+ */
+void trsd_tzk2_dudect_measure(
+    int mode,
+    const uint8_t *pub_in,
+    const uint8_t *sec_a,
+    const uint8_t *sec_b,
+    size_t pairs,
+    uint64_t *times_a,
+    uint64_t *times_b,
+    uint8_t sink_out[16]
+) {
+    uint8_t tmp[180];
+    uint8_t sec_buf[192];
+    uint8_t w_nib_buf[384];
+    uint8_t acc = 0;
+    gf128_t *C_buf = NULL;
+    gf128_t *V_buf = NULL;
+    uint8_t w_nib_a[384], w_nib_b[384];
+
+    if (mode == 1) {
+        C_buf = (gf128_t *)malloc(512U * sizeof(gf128_t));
+        V_buf = (gf128_t *)malloc(384U * sizeof(gf128_t));
+        if (!C_buf || !V_buf) {
+            free(C_buf);
+            free(V_buf);
+            return;
+        }
+        for (size_t i = 0; i < 512U; i++) {
+            C_buf[i] = gf128_load_le(pub_in + i * 16U);
+        }
+        for (size_t i = 0; i < 384U; i++) {
+            V_buf[i] = gf128_load_le(pub_in + 8192U + i * 16U);
+        }
+        for (size_t i = 0; i < 192U; i++) {
+            w_nib_a[2U * i]      = (uint8_t)(sec_a[i] & 0x0FU);
+            w_nib_a[2U * i + 1U] = (uint8_t)((sec_a[i] >> 4) & 0x0FU);
+            w_nib_b[2U * i]      = (uint8_t)(sec_b[i] & 0x0FU);
+            w_nib_b[2U * i + 1U] = (uint8_t)((sec_b[i] >> 4) & 0x0FU);
+        }
+    }
+
+    uint64_t rng_state = 0x9E3779B97F4A7C15ULL ^ (uint64_t)mode ^ ((uint64_t)pairs << 16);
+    for (size_t p = 0; p < pairs; p++) {
+        rng_state ^= rng_state << 13;
+        rng_state ^= rng_state >> 7;
+        rng_state ^= rng_state << 17;
+        int first_b = (int)(rng_state & 1ULL);
+        for (int step = 0; step < 2; step++) {
+            int is_b = first_b ^ step;
+            if (mode == 0) {
+                memcpy(sec_buf, is_b ? sec_b : sec_a, 16U);
+                uint64_t t0 = read_cycle_counter();
+                trsd_tzk2_audit_aes128_ct(sec_buf, pub_in, tmp);
+                uint64_t t1 = read_cycle_counter();
+                acc ^= tmp[0];
+                if (is_b) { times_b[p] = t1 - t0; } else { times_a[p] = t1 - t0; }
+            } else if (mode == 1) {
+                memcpy(w_nib_buf, is_b ? w_nib_b : w_nib_a, 384U);
+                uint64_t t0 = read_cycle_counter();
+                gf128_t A0, A1, A2;
+                (void)prover_deg3_coeffs_ct(C_buf, 8, 16, w_nib_buf, V_buf, &A0, &A1, &A2);
+                uint64_t t1 = read_cycle_counter();
+                acc ^= (uint8_t)(A0.lo ^ A1.lo ^ A2.lo);
+                if (is_b) { times_b[p] = t1 - t0; } else { times_a[p] = t1 - t0; }
+            } else if (mode == 2) {
+                memcpy(sec_buf, is_b ? sec_b : sec_a, 192U);
+                uint64_t t0 = read_cycle_counter();
+                int r = trsd_sig_v1_public_from_packed(pub_in, sec_buf, tmp);
+                uint64_t t1 = read_cycle_counter();
+                acc ^= (uint8_t)(r ^ tmp[0]);
+                if (is_b) { times_b[p] = t1 - t0; } else { times_a[p] = t1 - t0; }
+            }
+        }
+    }
+
+    sink_out[0] = acc;
+    ct_memzero(tmp, sizeof(tmp));
+    ct_memzero(sec_buf, sizeof(sec_buf));
+    ct_memzero(w_nib_buf, sizeof(w_nib_buf));
+    ct_memzero(w_nib_a, sizeof(w_nib_a));
+    ct_memzero(w_nib_b, sizeof(w_nib_b));
+    free(C_buf);
+    free(V_buf);
+}
+
