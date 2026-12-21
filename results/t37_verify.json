@@ -1,0 +1,179 @@
+{
+  "run": "https://github.com/sharifzoda4156-ops/TRSD/actions/runs/50786904338",
+  "rows": [
+    {
+      "job": 156727146675,
+      "cpu": "AMD EPYC 9V74 80-Core Processor",
+      "arch": "x86_64",
+      "os": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python": "3.12.16",
+      "runner": "ubuntu-24.04",
+      "commit": "f1d9e8e45c0d71fff1c5e37d807d988827907550",
+      "sha256": "220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb",
+      "backend": "c99-portable",
+      "samples": {
+        "tzk2-fast": {
+          "ns": [
+            86818426,
+            85065434,
+            85041329,
+            85873409,
+            85740573,
+            86024472,
+            85248205
+          ],
+          "median_ns": 85740573
+        },
+        "tzk2-small": {
+          "ns": [
+            301056440,
+            302591339,
+            301060416,
+            303622009,
+            300666453,
+            301225895,
+            300597278
+          ],
+          "median_ns": 301060416
+        },
+        "tzk2-compact": {
+          "ns": [
+            2130547965,
+            2167109501,
+            2123107140,
+            2152346911,
+            2118805395,
+            2117174688,
+            2141199537
+          ],
+          "median_ns": 2130547965
+        }
+      },
+      "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "flags": [
+        "-O3",
+        "-std=c99",
+        "-fPIC",
+        "-shared",
+        "-mno-aes",
+        "-mno-pclmul",
+        "-mno-avx2"
+      ]
+    },
+    {
+      "job": 156727145966,
+      "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+      "arch": "x86_64",
+      "os": "macOS-15.8.3-x86_64-i386-64bit",
+      "python": "3.12.10",
+      "runner": "macos-15-intel",
+      "commit": "f1d9e8e45c0d71fff1c5e37d807d988827907550",
+      "sha256": "220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb",
+      "backend": "c99-portable",
+      "samples": {
+        "tzk2-fast": {
+          "ns": [
+            131733211,
+            145933768,
+            136999924,
+            120470896,
+            134650627,
+            133930348,
+            161176592
+          ],
+          "median_ns": 134650627
+        },
+        "tzk2-small": {
+          "ns": [
+            447486410,
+            491358525,
+            585534619,
+            500799864,
+            490344807,
+            417611181,
+            430805310
+          ],
+          "median_ns": 490344807
+        },
+        "tzk2-compact": {
+          "ns": [
+            3669938230,
+            4403507750,
+            4352931553,
+            3776727825,
+            3929837498,
+            4107744937,
+            3810465142
+          ],
+          "median_ns": 3929837498
+        }
+      },
+      "compiler": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+      "flags": [
+        "-O3",
+        "-std=c99",
+        "-fPIC",
+        "-dynamiclib",
+        "-mno-aes",
+        "-mno-pclmul",
+        "-mno-avx2"
+      ]
+    },
+    {
+      "job": 156727146538,
+      "cpu": "CPU implementer\t: 0x41 CPU variant\t: 0x0 CPU part\t: 0xd49 CPU revision\t: 0",
+      "arch": "aarch64",
+      "os": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+      "python": "3.12.16",
+      "runner": "ubuntu-24.04-arm",
+      "commit": "f1d9e8e45c0d71fff1c5e37d807d988827907550",
+      "sha256": "220f67463ddc3607e8b8f9383ed7a8cd8cc3e2ed1f657749d612445f415a69cb",
+      "backend": "c99-portable",
+      "samples": {
+        "tzk2-fast": {
+          "ns": [
+            81262455,
+            81214264,
+            81224272,
+            81174160,
+            81384296,
+            81137145,
+            81137456
+          ],
+          "median_ns": 81214264
+        },
+        "tzk2-small": {
+          "ns": [
+            285200628,
+            285119029,
+            285187188,
+            285140605,
+            285084404,
+            285098669,
+            285143028
+          ],
+          "median_ns": 285140605
+        },
+        "tzk2-compact": {
+          "ns": [
+            2009672780,
+            2010193538,
+            2009453024,
+            2010366830,
+            2014163396,
+            2011716518,
+            2012569443
+          ],
+          "median_ns": 2010366830
+        }
+      },
+      "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "flags": [
+        "-O3",
+        "-std=c99",
+        "-fPIC",
+        "-shared"
+      ]
+    }
+  ]
+}
