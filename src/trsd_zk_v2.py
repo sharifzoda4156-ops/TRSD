@@ -483,19 +483,23 @@ def _unpack_delta_indices(delta_int: int, prof: TZK2Profile) -> Tuple[int, ...]:
 
 
 def _derive_delta_bavc_with_grind(
-    h2: bytes, prof: TZK2Profile
+    h2: bytes, prof: TZK2Profile, max_ctr: int = 0xFFFFFFFF
 ) -> Tuple[int, int, Tuple[int, ...], List[int]]:
     """
-    Grind 32-bit `ctr` over ONLY the lightweight 52-byte Fiat-Shamir hash
-    `SHAKE256("TRSD-ZK2-CHAL" || h2 || ctr)` until:
+    Grind 32-bit `ctr` (0 <= ctr <= max_ctr <= 0xFFFFFFFF) over ONLY the lightweight
+    52-byte Fiat-Shamir hash `SHAKE256("TRSD-ZK2-CHAL" || h2 || ctr)` until:
       1. `w_grind` check bits are all zero, AND
       2. One-Tree BAVC opening node count `len(revealed) <= prof.t_open`.
+    Raises RuntimeError if `max_ctr` is exhausted.
     """
+    limit = min(int(max_ctr), 0xFFFFFFFF)
+    if limit < 0:
+        raise RuntimeError("TZK2 grinding counter exhausted (ctr > max_ctr)")
     w = prof.w_grind
     w_mask = ((1 << w) - 1) if w > 0 else 0
     delta_mask = (1 << prof.total_tree_bits) - 1
     ctr = 0
-    while True:
+    while ctr <= limit:
         raw = hashlib.shake_256(b"TRSD-ZK2-CHAL" + h2 + ctr.to_bytes(4, "big")).digest(18)
         if w == 0 or (int.from_bytes(raw[16:18], "big") & w_mask) == 0:
             delta_int = int.from_bytes(raw[:16], "little") & delta_mask
@@ -504,6 +508,7 @@ def _derive_delta_bavc_with_grind(
             if len(revealed) <= prof.t_open:
                 return ctr, delta_int, indices, revealed
         ctr += 1
+    raise RuntimeError(f"TZK2 grinding counter exhausted (ctr > {limit:#x})")
 
 
 def _check_delta_bavc_from_ctr(
@@ -581,10 +586,73 @@ class TZK2CEngine:
         self.has_aesni = bool(flags & 1)
         self.has_pclmul = bool(flags & 2)
         self.has_avx2 = bool(flags & 4)
+        self.has_arm64_crypto = bool(flags & 8)
         if self.has_aesni and self.has_pclmul:
             self.backend_name = "c99-aesni-pclmul"
+        elif self.has_arm64_crypto:
+            self.backend_name = "c99-arm64-crypto"
         else:
             self.backend_name = "c99-portable"
+
+        # Optional T40 CT TRSD-SIG-v1 and audit entry points
+        self._has_sig_v1 = hasattr(self._lib, "trsd_sig_v1_sign")
+        if self._has_sig_v1:
+            self._lib.trsd_sig_v1_public_from_packed.argtypes = [
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+            ]
+            self._lib.trsd_sig_v1_public_from_packed.restype = ctypes.c_int
+
+            self._lib.trsd_sig_v1_keygen.argtypes = [
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+            ]
+            self._lib.trsd_sig_v1_keygen.restype = ctypes.c_int
+
+            self._lib.trsd_sig_v1_sign.argtypes = [
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_size_t),
+            ]
+            self._lib.trsd_sig_v1_sign.restype = ctypes.c_int
+
+            self._lib.trsd_sig_v1_verify.argtypes = [
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+            ]
+            self._lib.trsd_sig_v1_verify.restype = ctypes.c_int
+
+            self._lib.trsd_tzk2_grind_limit_check.argtypes = [
+                ctypes.c_char_p,
+                ctypes.c_int,
+                ctypes.c_uint32,
+                ctypes.POINTER(ctypes.c_uint32),
+            ]
+            self._lib.trsd_tzk2_grind_limit_check.restype = ctypes.c_int
+
+            self._lib.trsd_tzk2_dudect_measure.argtypes = [
+                ctypes.c_int,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_size_t,
+                ctypes.POINTER(ctypes.c_uint64),
+                ctypes.POINTER(ctypes.c_uint64),
+                ctypes.c_char_p,
+            ]
+            self._lib.trsd_tzk2_dudect_measure.restype = None
 
     def aes128_encrypt_block(self, key: bytes, block: bytes) -> bytes:
         if len(key) != 16 or len(block) != 16:
@@ -592,6 +660,83 @@ class TZK2CEngine:
         out = ctypes.create_string_buffer(16)
         self._lib.trsd_tzk2_aes128_block(key, block, out)
         return out.raw
+
+    def sig_v1_public_from_packed(self, seed_a: bytes, w_packed: bytes) -> Tuple[bool, bytes]:
+        if not self._has_sig_v1:
+            raise NotImplementedError("C99 library lacks trsd_sig_v1_public_from_packed")
+        if len(seed_a) != 32 or len(w_packed) != 192:
+            raise ValueError("seed_a must be 32 B and w_packed must be 192 B")
+        y_out = ctypes.create_string_buffer(180)
+        nz_ok = int(self._lib.trsd_sig_v1_public_from_packed(seed_a, w_packed, y_out))
+        return (nz_ok == 1), y_out.raw
+
+    def sig_v1_sign(
+        self, profile: str, pk: bytes, w_packed: bytes, message: bytes, salt: bytes
+    ) -> Optional[bytes]:
+        if not self._has_sig_v1:
+            raise NotImplementedError("C99 library lacks trsd_sig_v1_sign")
+        if profile not in TZK2_PROFILES_BY_NAME:
+            return None
+        if len(pk) != 212 or len(w_packed) != 192 or len(salt) != 16:
+            return None
+        prof = TZK2_PROFILES_BY_NAME[profile]
+        cap = prof.proof_size_bytes(8, 16)
+        out_buf = ctypes.create_string_buffer(cap)
+        out_len = ctypes.c_size_t(0)
+        rc = int(
+            self._lib.trsd_sig_v1_sign(
+                prof.profile_id,
+                pk,
+                w_packed,
+                message,
+                len(message),
+                salt,
+                out_buf,
+                cap,
+                ctypes.byref(out_len),
+            )
+        )
+        if rc != 0:
+            return None
+        return out_buf.raw[: out_len.value]
+
+    def sig_v1_verify(self, profile: str, pk: bytes, message: bytes, proof: bytes) -> bool:
+        if not self._has_sig_v1:
+            raise NotImplementedError("C99 library lacks trsd_sig_v1_verify")
+        if profile not in TZK2_PROFILES_BY_NAME or len(pk) != 212:
+            return False
+        prof = TZK2_PROFILES_BY_NAME[profile]
+        rc = int(
+            self._lib.trsd_sig_v1_verify(
+                prof.profile_id, pk, message, len(message), proof, len(proof)
+            )
+        )
+        return rc == 1
+
+    def grind_limit_check(self, h2: bytes, profile: str, max_ctr: int) -> Tuple[int, int]:
+        if not self._has_sig_v1:
+            raise NotImplementedError("C99 library lacks trsd_tzk2_grind_limit_check")
+        prof = TZK2_PROFILES_BY_NAME[profile]
+        ctr_out = ctypes.c_uint32(0)
+        rc = int(
+            self._lib.trsd_tzk2_grind_limit_check(
+                h2, prof.profile_id, int(max_ctr) & 0xFFFFFFFF, ctypes.byref(ctr_out)
+            )
+        )
+        return rc, int(ctr_out.value)
+
+    def dudect_measure(
+        self, mode: int, pub_in: bytes, sec_a: bytes, sec_b: bytes, pairs: int
+    ) -> Tuple[List[int], List[int]]:
+        if not self._has_sig_v1:
+            raise NotImplementedError("C99 library lacks trsd_tzk2_dudect_measure")
+        ta = (ctypes.c_uint64 * pairs)()
+        tb = (ctypes.c_uint64 * pairs)()
+        sink = ctypes.create_string_buffer(16)
+        self._lib.trsd_tzk2_dudect_measure(
+            int(mode), pub_in, sec_a, sec_b, int(pairs), ta, tb, sink
+        )
+        return list(ta), list(tb)
 
     def prove(
         self,
