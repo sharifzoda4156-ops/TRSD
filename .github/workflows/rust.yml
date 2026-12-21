@@ -1,0 +1,19 @@
+name: Rust verifier
+on:
+  push:
+    paths: ['rust/**', 'results/t34_vectors.json', '.github/workflows/rust.yml']
+  pull_request:
+    paths: ['rust/**', 'results/t34_vectors.json', '.github/workflows/rust.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vectors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: rustc --version
+      - run: cargo test --release --manifest-path rust/Cargo.toml
