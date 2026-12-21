@@ -6,3 +6,4 @@ __pycache__/
 .env
 *.sage.py
 results/local/
+c_accel/*.so

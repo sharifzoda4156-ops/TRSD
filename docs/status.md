@@ -296,9 +296,26 @@
     и проверены реальные NIZK-доказательства `TZK1` существования свидетеля (3 385–7 049 Б).
   - Публичный верификатор `verify_challenge_solution` строго разделяет поиск любого свидетеля
     (`witness_valid`) и восстановление исходного тензора (`matches_planted_tensor` через `SHA3-256`).
-- [ ] **Следующий шаг (Этап 6 · T27):** формальный аудит soundness / ZK прототипа `TZK1`, компактный
-  профиль `compact` ($\tau=10, w_{\text{grind}}=10$) и опциональный переносимый C99-ускоритель
-  (`c_accel/trsd_gf128.c`); далее **T28** — сравнение с NIST PQC Round 2 и препринт.
+- [x] **T27 · 20 декабря 2026.** [Отчёт T27](T27.md): аудит soundness / QROM прототипа `TZK1`,
+  статистический тест Zero-Knowledge, профиль `compact` и опциональный C99-ускоритель
+  (`c_accel/trsd_gf128.c`, `experiments/t27_zk_audit_and_accel.py`, 5 проверок в
+  `tests/test_t27_zk_audit_and_accel.py`, лог `results/t27_zk_audit_and_accel.txt`,
+  CPython 3.12.16, `gcc 13.3.0`, `PCLMULQDQ`).
+  - Добавлен профиль `compact` ($\tau=10, k=12, w_{\text{grind}}=10$): размер доказательства
+    на `(16, 8, 16, 360)` снижен до **4 569 Б** (~4.46 КБ); изолированный цикл `w_grind=10`
+    перебирает только финальный хеш `TRSD-ZK-CHAL` и занимает **2.87 мс**.
+  - Проведён статистический аудит ZK (200 доказательств одного свидетеля): все `z_score` и
+    попарная независимость в пределах $[-1.17, +1.84]$. Зафиксирована честная оценка ROM (128.42 бит
+    по $\Delta$, 127.19 бит комбинир.) и QROM-grinding (`fast`/`small` 127.42 бит, `compact` 123.42 бит).
+  - C99-ускоритель (`c99-portable` и `c99-pclmulqdq`, прозрачный откат на чистый Python stdlib)
+    подтвердил **бит-в-бит идентичность** доказательств на всех 3 профилях и ускорил `fast` до
+    **70.4 мс** (`prove`, 9.6×) / **68.9 мс** (`verify`, 5.0×).
+  - Полная проверка (CPython 3.12.16): `python3 -m unittest discover -s tests -v` → **201 тест,
+    0 failed, 9 skipped**; `python3 -m experiments.example` → `OK`.
+- [ ] **Следующий шаг (Этап 6 · T28):** проверенное по первоисточникам сравнение с NIST PQC
+  Additional Signatures Round 2 (FAEST v2, SDitH v2, MQOM v2, PERK v2, MIRATH) и сводный
+  академический препринт `docs/preprint_trsd_v02.md`.
+
 
 
 

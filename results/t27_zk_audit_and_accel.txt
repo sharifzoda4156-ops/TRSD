@@ -1,0 +1,31 @@
+T27: TZK1 Soundness / QROM Audit, Zero-Knowledge Uniformity & C99 Accelerator
+==============================================================================================
+
+1. Analytical soundness profiles (Direct Degree-3 VOLEitH, F_{2^128})
+Profile   tau Tree_b w_gr | Delta_ROM_b Comb_ROM_b Delta_QROM_b
+---------------------------------------------------------------
+fast       16    128    2 |      128.42     127.19       127.42
+small      11    128    2 |      128.42     127.19       127.42
+compact    10    120   10 |      128.42     127.19       123.42
+
+2. Zero-Knowledge statistical uniformity audit (200 proofs of same witness, seed=2026)
+Field        Total_bits | Ones_frac z_score | Pair_agree agree_z
+----------------------------------------------------------------
+d_bytes            9600 |   0.50938    1.84 |    0.49403   -1.17
+corrs_bytes      912000 |   0.49982   -0.34 |    0.49993   -0.13
+A1_bytes          25600 |   0.50242    0.78 |    0.49949   -0.16
+A2_bytes          25600 |   0.49977   -0.08 |    0.49878   -0.39
+
+3. Corridor (GF(16), n=8, R=16, m=360) proof sizes & backend timings (bit-for-bit identical)
+   Isolated `compact` w_grind=10 hash loop (5 trials): avg=2.87 ms (avg ctr=1339.8, touches ONLY TRSD-ZK-CHAL hash)
+Profile   Backend         | Proof_B |  Prove_ms Verify_ms | BitExact
+--------------------------------------------------------------------
+fast      python-stdlib   |    6233 |     674.6     347.8 | True    
+fast      c99-portable    |    6233 |      80.6      74.3 | True    
+fast      c99-pclmulqdq   |    6233 |      70.4      68.9 | True    
+small     python-stdlib   |    4953 |    1009.4     664.3 | True    
+small     c99-portable    |    4953 |     414.2     405.6 | True    
+small     c99-pclmulqdq   |    4953 |     402.1     382.0 | True    
+compact   python-stdlib   |    4569 |     995.8     655.0 | True    
+compact   c99-portable    |    4569 |     406.6     388.9 | True    
+compact   c99-pclmulqdq   |    4569 |     399.9     390.0 | True    
