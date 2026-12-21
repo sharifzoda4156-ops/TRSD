@@ -1,6 +1,6 @@
 # Состояние проекта · 20 декабря 2026
 
-Статус: **Этап 5 (T23–T25) завершён — исследовательский NIZK-прототип `TZK1` (Direct Degree-3 VOLEitH) на TRSD v0.2 проверен**, см. [итоги Этапа 5](T25_stage5_summary.md). Открытый ключ 212 Б, реальное доказательство 4 953 Б (`small`) / 6 233 Б (`fast`) на `(16, 8, 16, 360)`. Доказанной стойкости в среднем и стандартизованных параметров безопасности нет; проект не предназначен для защиты реальных данных.
+Статус: **Этап 6 (T26–T28) завершён — опубликованы слепые вызовы (`T26`), аудит/C99-ускорение `TZK1` (`T27`), сравнение с NIST PQC Round 2 и сводный академический препринт TRSD v0.2 (`T28`)**, см. [препринт](preprint_trsd_v02.md) и [итоги Этапа 6](T28_stage6_summary.md). Открытый ключ 212 Б, реальное доказательство 4 569 Б (`compact`) / 4 953 Б (`small`) / 6 233 Б (`fast`, 70.4 / 68.9 мс с опциональным C99/PCLMULQDQ) на `(16, 8, 16, 360)`. Доказанной стойкости в среднем и стандартизованных параметров безопасности нет; проект не предназначен для защиты реальных данных.
 
 ## Готово
 
@@ -312,9 +312,17 @@
     **70.4 мс** (`prove`, 9.6×) / **68.9 мс** (`verify`, 5.0×).
   - Полная проверка (CPython 3.12.16): `python3 -m unittest discover -s tests -v` → **201 тест,
     0 failed, 9 skipped**; `python3 -m experiments.example` → `OK`.
-- [ ] **Следующий шаг (Этап 6 · T28):** проверенное по первоисточникам сравнение с NIST PQC
-  Additional Signatures Round 2 (FAEST v2, SDitH v2, MQOM v2, PERK v2, MIRATH) и сводный
-  академический препринт `docs/preprint_trsd_v02.md`.
+- [x] **T28 · 20 декабря 2026.** [Препринт TRSD v0.2](preprint_trsd_v02.md) и [итоги Этапа 6](T28_stage6_summary.md):
+  проверенное по первоисточникам сравнение с **NIST PQC Additional Signatures Round 2**
+  (FAEST v2, SDitH v2, MQOM v2, PERK v2, MIRATH) и официальными выводами **NIST IR 8610** (май 2026),
+  обновлены `papers/README.md`, `docs/HANDOFF.md`, `README.md`.
+  - Финальная верификация всего репозитория (CPython 3.12.16, `gcc 13.3.0`, `msolve 0.10.1`, `Singular 4.4.1`):
+    `python3 -m unittest discover -s tests -v` → **201 тест, 0 failed, 9 skipped** (4 `T08_SOURCE`, 2 `MSOLVE`, 3 `SINGULAR`);
+    `python3 -m experiments.example` → `OK`; `python3 -m experiments.example_v02` → 6/6 точек `valid=True`;
+    `python3 -m experiments.t26_challenge_ladder --verify-dir results/t26_challenges` → 9/9 вызовов `OK=True`, 7/7 `TZK1=True`;
+    CAS-набор (`MSOLVE` + `SINGULAR`, T16/T16b/T17/T21/T24) → **33 из 33 тестов OK**.
+  - Модели v0.1 (`src/trsd.py`, `src/fixture.py`, `results/example.json`) и v0.2 (`src/trsd_v02.py`) не изменялись.
+- [ ] **Открытые направления после T01–T28:** независимый внешний криптоанализ лестницы `results/t26_challenges/`, аналитический ряд Гильберта `M3_blkTri` при $R \ge 3, d \ge R+3$, строгая QROM-редукция `TZK1` ($\ge 128$ бит под Гровером) и constant-time C-реализация GGM-дерева.
 
 
 

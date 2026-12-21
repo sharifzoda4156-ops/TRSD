@@ -144,6 +144,20 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
 - Добавлены [docs/T27.md](T27.md), `c_accel/trsd_gf128.c`, `experiments/t27_zk_audit_and_accel.py`, `tests/test_t27_zk_audit_and_accel.py` (5 проверок), `results/t27_zk_audit_and_accel.txt`; в `src/trsd_zk_proto.py` добавлены профиль `compact` (`4 569 Б` на `(16,8,16,360)`, изолированный grinding `2.87 мс`) и опциональная `ctypes`-обёртка `GF128CAccel` (с откатом на чистый Python stdlib).
 - Подтверждена бит-в-бит идентичность `python-stdlib == c99-portable == c99-pclmulqdq` на всех 3 профилях; ускорение `fast` до `70.4 мс` (`prove`) / `68.9 мс` (`verify`). Все 12 тестов T25–T27 пройдены; модели v0.1/v0.2 не изменялись.
 
+## T28 и итоги Этапа 6 · 20 декабря 2026 · Препринт TRSD v0.2 и сравнение с NIST PQC Round 2
+
+- **Что выполнено:** [академический препринт TRSD v0.2](preprint_trsd_v02.md), [итоги Этапа 6](T28_stage6_summary.md); обновлены `papers/README.md` (первоисточники Round 2: FAEST v2, SDitH v2, MQOM v2, PERK v2, MIRATH и NIST IR 8610), `docs/status.md`, `README.md`.
+- **Ключевые выводы T28:** по спецификациям **NIST PQC Additional Signatures Round 2** (Category I) прототип `TRSD v0.2 + TZK1` (`pk = 212 Б`, `sig = 4 569 / 4 953 / 6 233 Б`) сопоставим по размеру подписи с `FAEST-128s/f` (`4 506 / 5 924 Б`) и `SDitH2-L1-gf2-fast` (`4 484 Б`), но уступает `MQOM2` (`2 820–3 280 Б`, `pk = 52–60 Б`) и `MIRATH` (`2 990–3 728 Б`, `pk = 57–73 Б`) по подписи и ключу. Отчёт **NIST IR 8610** (май 2026) показал, что даже более зрелые MIRATH и PERK не прошли в Round 3 в конкурентном классе MPCitH; таким образом, TRSD v0.2 остаётся исследовательской задачей, требующей внешнего криптоанализа.
+- **Финальные реально запущенные проверки (CPython 3.12.16, `gcc 13.3.0`, `msolve 0.10.1`, `Singular 4.4.1`):**
+  - `python3 -m unittest discover -s tests -v`: **201 тест, 0 failed, 9 skipped** (4 `T08_SOURCE`, 2 `MSOLVE`, 3 `SINGULAR`).
+  - `python3 -m experiments.example`: `OK`.
+  - `python3 -m experiments.example_v02`: 6/6 коридорных точек `valid=True`.
+  - `python3 -m experiments.t26_challenge_ladder --verify-dir results/t26_challenges`: 9/9 вызовов `OK=True`, 7/7 `TZK1=True`.
+  - CAS-набор (`MSOLVE` + `SINGULAR`, `test_t16`, `test_t16b`, `test_t17`, `test_t21`, `test_t24`): **33 из 33 тестов OK** (0 skipped).
+  - Модели `src/trsd.py`, `src/fixture.py`, `results/example.json`, `src/trsd_v02.py` не изменялись.
+- **Открытые проблемы после T01–T28:** независимый внешний криптоанализ лестницы `results/t26_challenges/`, аналитическая формула ряда Гильберта `M3_blkTri` при $R \ge 3, d \ge R+3$, строгая QROM-редукция `TZK1` ($\ge 128$ бит под Гровером), полный C/AVX2-порт GGM-дерева и constant-time/masked защита.
+
+
 
 
 
