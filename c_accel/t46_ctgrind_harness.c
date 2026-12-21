@@ -1,9 +1,9 @@
 /*
- * T45: ctgrind harness for TRSD-SIG-v1 (Valgrind memcheck taint analysis).
+ * T46: ctgrind harness for TRSD-SIG-v1 (Valgrind memcheck taint analysis).
  *
  * Input file layout: pk[212] | w_packed[192] | salt[16] | msg (rest).
- * Build (see experiments/t45_sidechannel_audit.py):
- *   gcc -O2 -g -std=gnu99 -DTRSD_CTGRIND c_accel/t45_ctgrind_harness.c -o harness
+ * Build (see experiments/t46_sidechannel_audit.py):
+ *   gcc -O2 -g -std=gnu99 -DTRSD_CTGRIND c_accel/t46_ctgrind_harness.c -o harness
  * Run:
  *   valgrind --error-exitcode=99 --track-origins=yes ./harness <keygen|sign|verify> <profile_id> <file>
  *

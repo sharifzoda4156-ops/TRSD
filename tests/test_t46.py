@@ -1,7 +1,7 @@
 import shutil
 import unittest
 
-from experiments import t45_parameter_selection as ps
+from experiments import t46_parameter_selection as ps
 
 
 class ParameterSelectionTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class CtgrindTests(unittest.TestCase):
     def test_keygen_clean_and_mutant_detected(self):
         import tempfile
         from pathlib import Path
-        from experiments import t45_sidechannel_audit as au
+        from experiments import t46_sidechannel_audit as au
 
         tmp = Path(tempfile.mkdtemp())
         data = tmp / "in.bin"
@@ -45,7 +45,7 @@ class CtgrindTests(unittest.TestCase):
         mdir = tmp / "m"
         mdir.mkdir()
         (mdir / "trsd_tzk2.c").write_text(au.SRC.read_text().replace(old, new, 1))
-        (mdir / "t45_ctgrind_harness.c").write_text(au.HARNESS.read_text())
+        (mdir / "t46_ctgrind_harness.c").write_text(au.HARNESS.read_text())
         ok, err = au.build("gcc", "-O2", mdir / "h", mdir)
         self.assertTrue(ok, err)
         rc, nerr, _, _ = au.run_ctgrind(mdir / "h", "keygen", 11, data, 600)

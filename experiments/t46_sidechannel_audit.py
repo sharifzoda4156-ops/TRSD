@@ -1,5 +1,5 @@
 """
-T45: extended side-channel audit of the C99 TRSD-SIG-v1 engine (beyond dudect).
+T46: extended side-channel audit of the C99 TRSD-SIG-v1 engine (beyond dudect).
 
 Methods (all on the real Sign / KeyGen code path, not on isolated primitives):
   1. ctgrind taint analysis (Valgrind memcheck): the packed witness is marked undefined,
@@ -12,8 +12,8 @@ Methods (all on the real Sign / KeyGen code path, not on isolated primitives):
   4. Static scan of the generated machine code of the secret-handling functions for
      variable-time instructions (div/idiv) and secret-sized shifts via memory.
 
-Run:  python3 -m experiments.t45_sidechannel_audit [--quick] [--out PATH]
-Writes results/t45_sidechannel_audit.txt. Requires gcc and valgrind (clang optional).
+Run:  python3 -m experiments.t46_sidechannel_audit [--quick] [--out PATH]
+Writes results/t46_sidechannel_audit.txt. Requires gcc and valgrind (clang optional).
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ from typing import List, Optional, Sequence, Tuple
 
 REPO = Path(__file__).resolve().parent.parent
 C_DIR = REPO / "c_accel"
-HARNESS = C_DIR / "t45_ctgrind_harness.c"
+HARNESS = C_DIR / "t46_ctgrind_harness.c"
 SRC = C_DIR / "trsd_tzk2.c"
-RESULT = REPO / "results" / "t45_sidechannel_audit.txt"
+RESULT = REPO / "results" / "t46_sidechannel_audit.txt"
 
 PROFILES = {"fast": 11, "small": 12, "compact": 13}
 
@@ -42,13 +42,13 @@ MUTANTS = {
     "M1 branch on secret nibble (ct_gf16_emb)": (
         "static inline gf128_t ct_gf16_emb(uint8_t nib) {\n",
         "static inline gf128_t ct_gf16_emb(uint8_t nib) {\n"
-        "    { extern volatile unsigned t45_sink; if (nib == 7U) { t45_sink++; } }\n",
+        "    { extern volatile unsigned t46_sink; if (nib == 7U) { t46_sink++; } }\n",
     ),
     "M2 secret-indexed table load (ct_gf16_emb)": (
         "static inline gf128_t ct_gf16_emb(uint8_t nib) {\n",
         "static inline gf128_t ct_gf16_emb(uint8_t nib) {\n"
-        "    { static const uint8_t t45_tab[16] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};\n"
-        "      extern volatile unsigned t45_sink; t45_sink += t45_tab[nib & 15U]; }\n",
+        "    { static const uint8_t t46_tab[16] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};\n"
+        "      extern volatile unsigned t46_sink; t46_sink += t46_tab[nib & 15U]; }\n",
     ),
     "M3 early exit on secret byte (public_from_packed)": (
         "    int nz_ok = ct_check_48_nonzero_vectors(w_packed);\n\n    uint8_t w_nib[384];",
@@ -77,13 +77,13 @@ def make_input(path: Path) -> None:
 
     _, terms, pk = inputs()
     w = sig_api._pack_terms(terms)
-    path.write_bytes(pk + w + bytes(range(16)) + b"t45-ctgrind")
+    path.write_bytes(pk + w + bytes(range(16)) + b"t46-ctgrind")
 
 
 def build(cc: str, opt: str, out: Path, src_dir: Path, extra: Sequence[str] = ()) -> Tuple[bool, str]:
     cmd = [cc, opt, "-g", "-std=gnu99", "-DTRSD_CTGRIND", *extra,
-           f"-I{src_dir}", str(src_dir / "t45_ctgrind_harness.c"), "-o", str(out)]
-    if "-DT45_SINK" in extra:
+           f"-I{src_dir}", str(src_dir / "t46_ctgrind_harness.c"), "-o", str(out)]
+    if "-DT46_SINK" in extra:
         pass
     p = sh(cmd)
     return p.returncode == 0, p.stderr.strip()[-400:]
@@ -121,13 +121,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("gcc and valgrind are required", file=sys.stderr)
         return 2
 
-    tmp = Path(tempfile.mkdtemp(prefix="t45_"))
+    tmp = Path(tempfile.mkdtemp(prefix="t46_"))
     data = tmp / "in.bin"
     make_input(data)
     arch = platform.machine()
     lines: List[str] = []
     P = lines.append
-    P("T45: extended side-channel audit (ctgrind taint analysis, mutation controls, compiler matrix)")
+    P("T46: extended side-channel audit (ctgrind taint analysis, mutation controls, compiler matrix)")
     P("=" * 96)
     P(f"Host: {platform.platform()} ({arch}); python {platform.python_version()}")
     P(f"gcc: {sh(['gcc', '--version']).stdout.splitlines()[0]}")
@@ -193,8 +193,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             P(f"  {name}: MUTATION ANCHOR NOT FOUND (audit script out of date)")
             failures += 1
             continue
-        (mdir / "trsd_tzk2.c").write_text("volatile unsigned t45_sink;\n" + text.replace(old, new, 1))
-        shutil.copy(HARNESS, mdir / "t45_ctgrind_harness.c")
+        (mdir / "trsd_tzk2.c").write_text("volatile unsigned t46_sink;\n" + text.replace(old, new, 1))
+        shutil.copy(HARNESS, mdir / "t46_ctgrind_harness.c")
         exe = mdir / "h"
         ok, err = build("gcc", "-O2", exe, mdir, ())
         if not ok:

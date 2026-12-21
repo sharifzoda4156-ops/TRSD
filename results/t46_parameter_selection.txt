@@ -1,4 +1,4 @@
-T45: parameter selection for TRSD-SIG-v1 (q = 16)
+T46: parameter selection for TRSD-SIG-v1 (q = 16)
 ==============================================================================================================
 All numbers are log2 of operations in the models stated in the module docstring; they are
 cost-model estimates, not proofs, and no external cryptanalysis has been performed.

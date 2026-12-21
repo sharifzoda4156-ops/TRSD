@@ -1,5 +1,5 @@
 """
-T45: justified parameter selection for TRSD-SIG-v1 (replaces "research estimates").
+T46: justified parameter selection for TRSD-SIG-v1 (replaces "research estimates").
 
 For each candidate (q, n, R, m) all attacks implemented in T13-T24, T44 are combined with two
 algebraic attack models added here:
@@ -17,8 +17,8 @@ algebraic attack models added here:
 Both are HEURISTIC cost models, not proofs; section 3 of the report states where they were
 validated against msolve and where they are known to be non-conservative.
 
-Run:  python3 -m experiments.t45_parameter_selection
-Writes results/t45_parameter_selection.txt.
+Run:  python3 -m experiments.t46_parameter_selection
+Writes results/t46_parameter_selection.txt.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from experiments.t24_block_trilinear_hilbert_r3 import (
     first_block_trilinear_semiregular_deg,
 )
 
-RESULT = Path(__file__).resolve().parent.parent / "results" / "t45_parameter_selection.txt"
+RESULT = Path(__file__).resolve().parent.parent / "results" / "t46_parameter_selection.txt"
 D_MAX = 30
 
 # Completed msolve points of T16 (results/t16_cubic_dreg.txt), points with exact d_F4 only.
@@ -138,7 +138,7 @@ def candidate_for_n(n: int) -> Tuple[int, int]:
 def report() -> str:
     L: List[str] = []
     P = L.append
-    P("T45: parameter selection for TRSD-SIG-v1 (q = 16)")
+    P("T46: parameter selection for TRSD-SIG-v1 (q = 16)")
     P("=" * 110)
     P("All numbers are log2 of operations in the models stated in the module docstring; they are")
     P("cost-model estimates, not proofs, and no external cryptanalysis has been performed.")

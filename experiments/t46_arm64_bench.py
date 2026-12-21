@@ -1,12 +1,12 @@
 """
-T45: native speed-up of the hardware engines over the portable C99 engine.
+T46: native speed-up of the hardware engines over the portable C99 engine.
 
 On x86-64 the hardware engine is c99-aesni-pclmul, on AArch64 it is c99-arm64-crypto
 (ARMv8 AESE/AESMC + PMULL). The script builds the engines on the machine it runs on,
 checks that all engines emit byte-identical proofs, and reports median/min times of
-Sign and Verify for the fast and small profiles. Output: JSON line T45_JSON=... and a table.
+Sign and Verify for the fast and small profiles. Output: JSON line T46_JSON=... and a table.
 
-Run: python3 -m experiments.t45_arm64_bench [--reps N] [--out results/t45_bench_<tag>.json]
+Run: python3 -m experiments.t46_arm64_bench [--reps N] [--out results/t46_bench_<tag>.json]
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ PROFILES = ("tzk2-fast", "tzk2-small")
 def measure(eng, profile: str, reps: int):
     _, terms, pk = inputs()
     sk = sig_api.SecretKey(pk, terms, w_packed=sig_api._pack_terms(terms))
-    msg = b"t45-bench"
+    msg = b"t46-bench"
     sig = sig_api.Sign(profile, sk, msg, engine=eng)
     assert sig is not None and sig_api.Verify(profile, pk, msg, sig, engine=eng)
     s_ms, v_ms = [], []
@@ -70,7 +70,7 @@ def main() -> int:
     for prof in PROFILES:
         for n1, p1 in proofs[prof].items():
             for n2, e2 in engines.items():
-                cross &= bool(sig_api.Verify(prof, pk, b"t45-bench", p1, engine=e2))
+                cross &= bool(sig_api.Verify(prof, pk, b"t46-bench", p1, engine=e2))
     port = {(r["profile"]): r for r in rows if r["engine"] == "c99-portable"}
     speed = []
     for r in rows:
@@ -90,7 +90,7 @@ def main() -> int:
         print(f"speedup {s['engine']} vs portable, {s['profile']}: Sign x{s['sign_speedup']:.2f}, "
               f"Verify x{s['verify_speedup']:.2f}")
     print(f"cross-engine Verify of every proof by every engine: {cross}")
-    print("T45_JSON=" + json.dumps(out))
+    print("T46_JSON=" + json.dumps(out))
     if a.out:
         Path(a.out).write_text(json.dumps(out, indent=2))
     return 0 if cross else 1
