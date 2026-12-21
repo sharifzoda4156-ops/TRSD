@@ -374,43 +374,58 @@ On valid inputs $(p, \pk, M)$ (with $p \in \{\texttt{tzk2-fast}, \texttt{tzk2-sm
 Following the fixed $12$-byte prefix $\texttt{"TRSD-SIG-v1"} \parallel \texttt{0x00}$, byte $13$ uniquely determines $p$ because profile IDs $\{11, 12, 13\}$ are distinct; the next $212$ bytes uniquely determine $\pk$; the subsequent $8$ bytes encode $|M|$; and the remaining $|M|$ bytes equal $M$ verbatim. Thus equality of encodings implies equality of $(p, \pk, M)$. This guarantees distinct pre-hash inputs; it makes no claim about collisions in outputs of $H$ or prior quantum queries to $H$.
 \end{proof}
 
-Let $\mathcal{R}(\pk, W)$ hold if $W$ consists of $16$ triples of nonzero vectors in $\Fsixteen^8$ whose \TRSD{}~v0.2 syndrome under $\mathrm{seed}_A$ equals the unpacked $y$ in $\pk$, and let $\rho(T, Q_H)$ denote the maximum probability that an algorithm with resources $(T, Q_H)$ and oracle access to $H$ (without a signing oracle) outputs any $W$ satisfying $\mathcal{R}(\pk, W)$ for $\pk \leftarrow \KeyGen_p$.
+Let $\mathcal{R}_{\le R}(\pk, W)$ denote the canonical rank-$\le R$ relation verified algebraically by \TZKtwo{} ($W \in (\Fsixteen^8)^{3 \times 16}$ and $A(\mathrm{seed}_A)\,\vecop(T(W)) = y$, permitting zero factor vectors), and let $\mathcal{R}_{\mathrm{nz}}(\pk, W)$ denote the strict nonzero-factor subrelation produced by $\KeyGen_p$ (all $48$ vectors nonzero). Denote by $\rho_{\mathcal{R}}(T, Q_H)$ the maximum probability that an algorithm with resources $(T, Q_H)$ and oracle access to $H$ (without a signing oracle) outputs any $W$ satisfying $\mathcal{R}(\pk, W)$ for $\pk \leftarrow \KeyGen_p$.
 
-\begin{theorem}[Conditional EUF-CMA Bound, Stage~T33]
+\begin{lemma}[Witness Padding / Relation Equivalence, Stage~T43]
+\label{lem:witness-pad}
+For every public key $\pk = (\mathrm{seed}_A, y)$ over $\Fsixteen$ with $y \neq 0$, there exists a deterministic $O(Rn)$-time map $\mathsf{PadNZ}$ taking any $W \in \mathcal{R}_{\le R}(\pk, \cdot)$ to a witness $W' \in \mathcal{R}_{\mathrm{nz}}(\pk, \cdot)$ with all $48$ vectors strictly nonzero and identical tensor $T(W') = T(W)$. Moreover, under $\KeyGen_p$ in the QROM,
+\[
+  \Pr[y = 0] \le \Pr[T(W) = 0] + \Pr[y = 0 \mid T(W) \neq 0]
+  \le \frac{15^2}{(16^8 - 1)^3} + 16^{-360} < 2^{-88.18},
+\]
+and hence $\rho_{\le R}(T, Q_H) \le \rho_{\mathrm{nz}}(T + O(Rn), Q_H) + \Pr[y = 0]$.
+\end{lemma}
+
+\begin{proof}
+Since $A(\mathrm{seed}_A)\,\vecop(T(W)) = y \neq 0$, we have $T(W) \neq 0$, so at least one triple $a^* \in \{1, \dots, 16\}$ has all three vectors nonzero. Let $Z \subseteq \{1, \dots, 16\}$ be the set of degenerate triples (containing at least one zero vector), with $|Z| = z \le 15$. Because $\mathrm{char}(\Fsixteen) = 2$ and $|\Fsixteen^\times| = 15 \ge 3$, replace each pair in $Z$ ($\lfloor z/2 \rfloor$ pairs) by the fixed nonzero triple $(e_0, e_0, e_0)$ whose two copies cancel identically in characteristic~$2$. If $z$ is odd, choose any $\lambda \in \Fsixteen \setminus \{0, 1\}$ (e.g., $\lambda = x$, so $1 \oplus \lambda \neq 0$) and split the active triple $(u_{a^*}, v_{a^*}, w_{a^*})$ into $(u_{a^*}, v_{a^*}, \lambda w_{a^*})$ and $(u_{a^*}, v_{a^*}, (1 \oplus \lambda) w_{a^*})$ across slot $a^*$ and the remaining slot in $Z$. Both resulting triples are strictly nonzero and sum to $u_{a^*} \otimes v_{a^*} \otimes w_{a^*}$, preserving $T(W') = T(W)$. Finally, for random $A$ and $T(W) \neq 0$, $\Pr[y = 0 \mid T(W) \neq 0] = 16^{-360} = 2^{-1440}$; conditioning on the first $15$ triples summing to $S_{15}$, $T(W) = 0$ requires $u_{16} \otimes v_{16} \otimes w_{16} = S_{15}$, satisfied by at most $(q-1)^2 = 15^2$ out of $(q^n - 1)^3 = (16^8 - 1)^3$ nonzero triples.
+\end{proof}
+
+\begin{theorem}[Conditional EUF-CMA Bound, Stages~T33 \& T43]
 \label{thm:euf-cma}
 Suppose that, in the same QROM model and for a single simulator $\mathcal{S}$, both of the following hypotheses hold for a given adversary $\mathcal{A}$:
 \begin{itemize}[leftmargin=*,nosep]
   \item[\textbf{(S)}] \emph{Multi-query simulation:} Replacing $\Sign_p(\sk, \cdot)$ with an efficient simulator $\mathcal{S}(\pk)$ having oracle access to $H$ yields forgery probability $\varepsilon_1$ satisfying $|\varepsilon_0 - \varepsilon_1| \le \delta_S$, accounting for all responses, $\bot$ aborts, and self-verification.
-  \item[\textbf{(E)}] \emph{Post-simulation extraction:} Given $\mathcal{A}$ interacting with $\mathcal{S}$, there exists an efficient quantum extractor running within budget $(T, Q_H)$ with ordinary access to $H$ that outputs $W$ satisfying $\mathcal{R}(\pk, W)$ (relative to the original $H$) with probability at least $\max(0, \varepsilon_1 - \delta_E)/L$ for some loss factor $L \ge 1$.
+  \item[\textbf{(E)}] \emph{Post-simulation extraction:} Given $\mathcal{A}$ interacting with $\mathcal{S}$, there exists an efficient quantum extractor running within budget $(T, Q_H)$ with ordinary access to $H$ that outputs $W$ satisfying $\mathcal{R}_{\le R}(\pk, W)$ (relative to the original $H$) with probability at least $\max(0, \varepsilon_1 - \delta_E)/L$ for some loss factor $L \ge 1$.
 \end{itemize}
 Then the EUF-CMA advantage of $\mathcal{A}$ satisfies
 \begin{equation}
 \label{eq:euf-bound}
-  \varepsilon_0 \le \min\bigl\{1,\; \delta_S + \delta_E + L \cdot \rho(T, Q_H)\bigr\}.
+  \varepsilon_0 \le \min\bigl\{1,\; \delta_S + \delta_E + L \cdot \rho_{\le R}(T, Q_H)\bigr\}
+  \le \min\Bigl\{1,\; \delta_S + \delta_E + L\bigl(\rho_{\mathrm{nz}}(T + O(Rn), Q_H) + \Pr[y=0]\bigr)\Bigr\}.
 \end{equation}
 \end{theorem}
 
 \begin{proof}
-By \textbf{(S)}, $\varepsilon_0 \le \varepsilon_1 + \delta_S$. If $\varepsilon_1 \le \delta_E$, then $\varepsilon_0 \le \delta_S + \delta_E \le \delta_S + \delta_E + L\rho(T,Q_H)$ since $\rho \ge 0$. Otherwise, by \textbf{(E)} and the definition of $\rho$, $(\varepsilon_1 - \delta_E)/L \le \rho(T, Q_H)$, so $\varepsilon_1 \le \delta_E + L\rho(T, Q_H)$, giving~\eqref{eq:euf-bound}.
+By \textbf{(S)}, $\varepsilon_0 \le \varepsilon_1 + \delta_S$. If $\varepsilon_1 \le \delta_E$, then $\varepsilon_0 \le \delta_S + \delta_E \le \delta_S + \delta_E + L\rho_{\le R}(T,Q_H)$ since $\rho_{\le R} \ge 0$. Otherwise, by \textbf{(E)} and the definition of $\rho_{\le R}$, $(\varepsilon_1 - \delta_E)/L \le \rho_{\le R}(T, Q_H)$, and Lemma~\ref{lem:witness-pad} yields~\eqref{eq:euf-bound}.
 \end{proof}
 
 \begin{remark}[Soundness $\neq$ EUF-CMA]
-Standard soundness bounds acceptance of \emph{false} statements. For an honestly generated $\pk$, a valid witness already exists; hence the $128.42$-bit soundness figure of \TZKtwo{} \emph{cannot} be substituted for $\delta_S$, $\delta_E$, or an EUF-CMA security level. Instantiating \textbf{(S)} and \textbf{(E)} for \TZKtwo{} via QROM Fiat--Shamir extraction~\cite{DFMS19} and tight adaptive reprogramming~\cite{GHHM20} remains open. Table~\ref{tab:t33-obligations} lists the four concrete obligations required to complete the proof.
+Standard soundness bounds acceptance of \emph{false} statements. For an honestly generated $\pk$, a valid witness already exists; hence the $128.42$-bit soundness figure of \TZKtwo{} \emph{cannot} be substituted for $\delta_S$, $\delta_E$, or an EUF-CMA security level. Lemma~\ref{lem:witness-pad} closes Obligation~1 (verified constructively in \texttt{tests/test\_t43\_relation\_reduction.py}), while instantiating \textbf{(S)} and \textbf{(E)} for \TZKtwo{} via QROM Fiat--Shamir extraction~\cite{DFMS19} and tight adaptive reprogramming~\cite{GHHM20} remains open (Obligations~2--4 in Table~\ref{tab:t33-obligations}).
 \end{remark}
 
 \begin{table}[t]
 \centering
-\caption{Open proof obligations required to complete the QROM EUF-CMA proof for \texttt{TRSD-SIG-v1} (Stage~T33).}
+\caption{Status of proof obligations required to complete the QROM EUF-CMA proof for \texttt{TRSD-SIG-v1} (Stages~T33 \& T43).}
 \label{tab:t33-obligations}
 \small
-\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
 \toprule
-\textbf{Obligation} & \textbf{Completion Criterion} \\
+\textbf{Obligation} & \textbf{Status} & \textbf{Completion Criterion} \\
 \midrule
-1. Relation alignment & Align the exact $\KeyGen_p$ nonzero-vector distribution and $\mathcal{R}(\pk, W)$ with the relation extracted from \TZKtwo{}, either proving nonzero-factor extraction or explicitly reformulating $\mathcal{R}$. \\
-2. Multi-query \textbf{(S)} & Derive $\delta_S(t, q_S, q_H)$ across correlated transcripts, including \texttt{salt}, \texttt{ROOT}, repeated messages, self-verification, $\bot$ outputs, and each adaptive QRO reprogramming step~\cite{GHHM20}. \\
-3. Full \TZKtwo{} \textbf{(E)} & Prove post-simulation extraction for fresh $B^*$ incorporating \texttt{H1}, \texttt{H2}, \texttt{CHAL}, \texttt{ctr}, $w_{\mathrm{grind}}$, $T_{\mathrm{open}}$, and the exact $\Verify_p$ predicate~\cite{DFMS19}, specifying $(\delta_E, L, T, Q_H)$. \\
-4. End-to-end budget & Reconcile resource budgets across all lemmas, explicitly enumerate assumptions on BAVC, VOLE, and concrete \texttt{AES-128}, and verify the right-hand side of~\eqref{eq:euf-bound} is non-trivial ($< 1$). \\
+1. Relation alignment & \textbf{Closed (T43)} & Proven via Lemma~\ref{lem:witness-pad}: deterministic $O(Rn)$ padding $\mathcal{R}_{\le R} \to \mathcal{R}_{\mathrm{nz}}$ for $y \neq 0$, with $\Pr[y = 0] \le 15^2/(16^8-1)^3 + 16^{-360}$. \\
+2. Multi-query \textbf{(S)} & Open & Derive $\delta_S(t, q_S, q_H)$ across correlated transcripts, including \texttt{salt}, \texttt{ROOT}, repeated messages, self-verification, $\bot$ outputs, and each adaptive QRO reprogramming step~\cite{GHHM20}. \\
+3. Full \TZKtwo{} \textbf{(E)} & Open & Prove post-simulation extraction for fresh $B^*$ incorporating \texttt{H1}, \texttt{H2}, \texttt{CHAL}, \texttt{ctr}, $w_{\mathrm{grind}}$, $T_{\mathrm{open}}$, and the exact $\Verify_p$ predicate~\cite{DFMS19}, specifying $(\delta_E, L, T, Q_H)$. \\
+4. End-to-end budget & Open & Reconcile resource budgets across all lemmas, explicitly enumerate assumptions on BAVC, VOLE, and concrete \texttt{AES-128}, and verify the right-hand side of~\eqref{eq:euf-bound} is non-trivial ($< 1$). \\
 \bottomrule
 \end{tabularx}
 \end{table}
