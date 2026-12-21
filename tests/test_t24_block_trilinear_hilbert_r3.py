@@ -35,6 +35,41 @@ class T24BlockTrilinearHilbertR3Tests(unittest.TestCase):
         self.assertEqual(block_trilinear_columns(3, 3, 2, 2, 2), 8280)
         self.assertEqual(block_trilinear_columns(3, 4, 2, 2, 2), 28836)
 
+    def test_preprint_theorem2_literal_formula_matches_block_trilinear_columns(self) -> None:
+        """T39: Literal evaluation of Theorem 2 / Eq. (7) in the EN/RU preprints."""
+        import math
+
+        def f_d(s: int, R: int, k: int, d: int) -> int:
+            acc = 0
+            for j in range(k + 1):
+                top = s + (R - k + j) * d - 1
+                ways = math.comb(top, s) if top >= s else 0
+                acc += ((-1) ** (k - j)) * math.comb(k, j) * ways
+            return acc
+
+        def c_blktri_preprint(n: int, R: int, a: int, b: int, c: int) -> int:
+            return sum(
+                ((-1) ** (k - 1))
+                * math.comb(R, k)
+                * f_d(a, R, k, n - 1)
+                * f_d(b, R, k, n - 1)
+                * f_d(c, R, k, n)
+                for k in range(1, min(R, a, b, c) + 1)
+            )
+
+        # Anchor values stated explicitly in Theorem 2 / Eq. (7)
+        self.assertEqual(c_blktri_preprint(3, 3, 1, 1, 1), 36)
+        self.assertEqual(c_blktri_preprint(3, 3, 2, 2, 2), 8280)
+        self.assertEqual(c_blktri_preprint(3, 4, 2, 2, 2), 28836)
+
+        for n in (2, 3, 4, 8):
+            for R in (1, 2, 3, 4, 16):
+                for a, b, c in ((1, 1, 1), (2, 1, 1), (1, 1, 2), (2, 2, 2), (3, 2, 1)):
+                    self.assertEqual(
+                        c_blktri_preprint(n, R, a, b, c),
+                        block_trilinear_columns(n, R, a, b, c),
+                    )
+
     def test_r3_deg6_cross_block_syzygy_theorem(self) -> None:
         # At boundary m = D_3 = 12 for n=3, R=3: M4_TRSD has exactly 18 non-trivial syzygies; M3 has 0.
         self.assertEqual(r3_boundary_deg6_syzygies(3), 18)

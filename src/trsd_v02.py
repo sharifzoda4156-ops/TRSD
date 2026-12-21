@@ -347,12 +347,14 @@ def check_corridor_v02(
     m: int,
     sec_bits: int = 128,
     quantum_kernel: bool = True,
+    strict_d3: bool = False,
 ) -> CorridorCheckV02:
     """
     Validate all four TRSD v0.2 pure-cubic corridor requirements:
       1. Overcomplete and above Koszul threshold: n >= 8, 2n <= R < n^2 / 3, R > r_kosz_max(n).
       2. Non-underdetermined witness: m >= dof = R * (3n - 2).
-      3. Pure-cubic (zero gauge-induced quadrics, T17): m <= D_3 = (n - 1)^2 * n.
+      3. Pure-cubic (zero gauge-induced quadrics, T17): m <= D_3 = (n - 1)^2 * n
+         (or strictly m < D_3 when strict_d3=True to exclude degree-(R+3) boundary syzygies).
       4. Kernel enumeration & MITM floor (T13/T15/T18):
            K = n^3 - m >= ceil(c * sec_bits / log2(q))  (c=2 if quantum_kernel else 1),
            ceil(R / 2) * (3n - 2) * log2(q) >= sec_bits.
@@ -378,7 +380,12 @@ def check_corridor_v02(
         violations.append(f"R={R} <= r_kosz_max={r_kosz}")
     if m < dof:
         violations.append(f"m={m} < dof={dof}")
-    if m > d3:
+    if strict_d3:
+        if m >= d3:
+            violations.append(
+                f"m={m} >= D_3={d3} (strict_d3=True excludes boundary syzygies at m == D_3)"
+            )
+    elif m > d3:
         violations.append(f"m={m} > D_3={d3} (produces {m - d3} gauge-induced quadrics)")
     if k_dim < k_min:
         violations.append(f"K={k_dim} < K_min={k_min}")

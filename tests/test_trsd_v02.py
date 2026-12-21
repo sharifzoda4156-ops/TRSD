@@ -131,6 +131,15 @@ class CorridorValidatorAndTRS2Tests(unittest.TestCase):
         c8_251 = check_corridor_v02(8, 251, 16, 360)
         self.assertTrue(c8_251.valid)
 
+        # T39: boundary m == D_3 = 392 is allowed by default (m <= D_3) and rejected when strict_d3=True (m < D_3)
+        c8_bnd_default = check_corridor_v02(8, 16, 16, 392)
+        self.assertTrue(c8_bnd_default.valid)
+        c8_bnd_strict = check_corridor_v02(8, 16, 16, 392, strict_d3=True)
+        self.assertFalse(c8_bnd_strict.valid)
+        self.assertTrue(any("strict_d3=True" in v for v in c8_bnd_strict.violations))
+        c8_360_strict = check_corridor_v02(8, 16, 16, 360, strict_d3=True)
+        self.assertTrue(c8_360_strict.valid)
+
     def test_trs2_roundtrip_and_tamper_detection(self):
         for q in (16, 251):
             rec = build_public_fixture_record(8, q, 16, 360, f"trs2-test-{q}", witness_seed=77)
