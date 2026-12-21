@@ -1,0 +1,188 @@
+{
+  "python": "3.12.16 (main, Nov 17 2026, 23:02:19) [GCC 13.3.0]",
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "cpu": {
+    "arch": "x86_64",
+    "model": "Intel(R) Xeon(R) CPU @ 2.30GHz",
+    "has_aes": true,
+    "has_pclmul": true,
+    "has_avx2": true
+  },
+  "fixture": {
+    "name": "corridor_n8",
+    "q": 16,
+    "n": 8,
+    "R": 16,
+    "m": 360,
+    "pk_bytes": 212
+  },
+  "ct_static_audit": {
+    "all_passed": true,
+    "checks": {
+      "zero_256_byte_lookup_tables": true,
+      "zero_sbox_or_ttable_arrays": true,
+      "has_bitsliced_boyar_peralta_sbox": true,
+      "has_ct_subword_in_key_schedule": true,
+      "has_branchless_ct_gf16_emb": true,
+      "has_branchless_assemble_ext_vector": true,
+      "has_unconditional_prover_deg3": true,
+      "has_volatile_ct_memzero": true,
+      "zeroizes_tree_and_vole_buffers": true
+    }
+  },
+  "profiles": [
+    {
+      "profile": "tzk2-fast",
+      "profile_id": 11,
+      "tau": 12,
+      "depths": [
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        11,
+        10,
+        10,
+        10,
+        10
+      ],
+      "w_grind": 4,
+      "t_open": 107,
+      "total_leaves": 20480,
+      "proof_bytes": 4841,
+      "pk_bytes": 212,
+      "pk_plus_sig_bytes": 5053,
+      "soundness_bits": {
+        "round1_gamma_bits": 128.0,
+        "round2_delta_rom_bits": 130.41503749927884,
+        "round2_delta_qrom_bits": 128.41503749927884,
+        "min_rom_bits": 128.0,
+        "min_qrom_bits": 128.0
+      },
+      "bit_exact_3way": true,
+      "reps": {
+        "python_stdlib": 1,
+        "c99_portable": 5,
+        "c99_aesni_pclmul": 30
+      },
+      "python_stdlib_ms": {
+        "prove_median": 10860.42,
+        "verify_median": 10718.1
+      },
+      "c99_portable_ms": {
+        "prove_median": 162.12,
+        "verify_median": 152.53
+      },
+      "c99_aesni_pclmul_ms": {
+        "prove_min": 7.2,
+        "prove_median": 8.57,
+        "verify_min": 6.83,
+        "verify_median": 6.97,
+        "ctr_median": 835.0
+      }
+    },
+    {
+      "profile": "tzk2-small",
+      "profile_id": 12,
+      "tau": 10,
+      "depths": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        12,
+        12
+      ],
+      "w_grind": 4,
+      "t_open": 109,
+      "total_leaves": 73728,
+      "proof_bytes": 4361,
+      "pk_bytes": 212,
+      "pk_plus_sig_bytes": 4573,
+      "soundness_bits": {
+        "round1_gamma_bits": 128.0,
+        "round2_delta_rom_bits": 130.41503749927884,
+        "round2_delta_qrom_bits": 128.41503749927884,
+        "min_rom_bits": 128.0,
+        "min_qrom_bits": 128.0
+      },
+      "bit_exact_3way": true,
+      "reps": {
+        "python_stdlib": 1,
+        "c99_portable": 3,
+        "c99_aesni_pclmul": 15
+      },
+      "python_stdlib_ms": {
+        "prove_median": 36843.46,
+        "verify_median": 36598.03
+      },
+      "c99_portable_ms": {
+        "prove_median": 541.04,
+        "verify_median": 531.38
+      },
+      "c99_aesni_pclmul_ms": {
+        "prove_min": 24.64,
+        "prove_median": 25.82,
+        "verify_min": 23.96,
+        "verify_median": 24.25,
+        "ctr_median": 655
+      }
+    },
+    {
+      "profile": "tzk2-compact",
+      "profile_id": 13,
+      "tau": 8,
+      "depths": [
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "w_grind": 4,
+      "t_open": 109,
+      "total_leaves": 524288,
+      "proof_bytes": 3849,
+      "pk_bytes": 212,
+      "pk_plus_sig_bytes": 4061,
+      "soundness_bits": {
+        "round1_gamma_bits": 128.0,
+        "round2_delta_rom_bits": 130.41503749927884,
+        "round2_delta_qrom_bits": 128.41503749927884,
+        "min_rom_bits": 128.0,
+        "min_qrom_bits": 128.0
+      },
+      "bit_exact_3way": true,
+      "reps": {
+        "python_stdlib": 1,
+        "c99_portable": 2,
+        "c99_aesni_pclmul": 5
+      },
+      "python_stdlib_ms": {
+        "prove_median": 255791.9,
+        "verify_median": null
+      },
+      "c99_portable_ms": {
+        "prove_median": 3767.86,
+        "verify_median": 3738.05
+      },
+      "c99_aesni_pclmul_ms": {
+        "prove_min": 174.27,
+        "prove_median": 184.42,
+        "verify_min": 165.27,
+        "verify_median": 166.17,
+        "ctr_median": 2719
+      }
+    }
+  ]
+}

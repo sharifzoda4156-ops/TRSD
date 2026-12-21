@@ -165,7 +165,16 @@ T16b: см. [T16b](T16b.md) (разбор просадки степени, пр�
 ## T30 · 21 декабря 2026 · Полный constant-time C99-движок `TZK2` и `AES-128-CTR`
 
 - Добавлены [docs/T30.md](T30.md), `c_accel/trsd_tzk2.c`, `experiments/t30_c99_aesni_ct_engine.py`, `tests/test_t30_c99_aesni_ct_engine.py` (4 проверки), `results/t30_c99_aesni_ct_engine.txt`; в `src/trsd_zk_v2.py` добавлены `AES-128-CTR/MMO` для BAVC/VOLE и обёртка `TZK2CEngine` / `load_tzk2_c_engine` с прозрачным откатом на Python stdlib.
-- Подтверждена бит-в-бит идентичность (`python-stdlib == c99-portable == c99-aesni-pclmul`) и FIPS 197 KATs; статический constant-time аудит (0 таблиц S-box в C, bitsliced Бояр–Перальта, безветвящиеся `ct_gf16_emb`/`assemble_ext_vector_ct`/`prover_deg3_coeffs_ct`, `volatile` очистка `ct_memzero`) пройден 9/9. На Intel Xeon 2.30 ГГц (`AES-NI + PCLMULQDQ + AVX2`): `tzk2-fast` **8.41 / 6.48 мс** (`< 10 мс`), `tzk2-small` **22.74 / 21.54 мс**, `tzk2-compact` **175.66 / 165.32 мс**. Следующий шаг — **T31** (финальные бенчмарки и обновление препринта).
+- Подтверждена бит-в-бит идентичность (`python-stdlib == c99-portable == c99-aesni-pclmul`) и FIPS 197 KATs; статический constant-time аудит (0 таблиц S-box в C, bitsliced Бояр–Перальта, безветвящиеся `ct_gf16_emb`/`assemble_ext_vector_ct`/`prover_deg3_coeffs_ct`, `volatile` очистка `ct_memzero`) пройден 9/9.
+
+## T31 и итоги Этапа 7 · 21 декабря 2026 · Финальные бенчмарки и препринт v2.0
+
+- **Что выполнено:** [итоги Этапа 7](T31_stage7_summary.md), обновлённый [препринт TRSD v0.2 (v2.0)](preprint_trsd_v02.md), `experiments/t31_stage7_benchmarks.py`, `results/t31_stage7_benchmarks.{txt,json}`; обновлены `papers/README.md`, `docs/status.md`, `README.md`.
+- **Ключевые результаты Этапа 7 на `(GF(16), 8, 16, 360)` (`pk = 212 Б`, строгий ROM `130.42` / QROM `128.42` бит, Intel Xeon @ 2.30 ГГц, `gcc 13.3.0`, CPython 3.12.16):**
+  - `tzk2-fast` (`4 841 Б`): `python-stdlib` `10 860.4 / 10 718.1 мс`, `c99-portable` (CT) `162.12 / 152.53 мс`, `c99-aesni-pclmul` **`8.57 / 6.97 мс`** (min `7.20 / 6.83 мс`, `< 10 мс`, `1 267× / 1 538×` к Python), 3-сторонняя бит-в-бит идентичность `True`.
+  - `tzk2-small` (`4 361 Б`): `python-stdlib` `36 843.5 / 36 598.0 мс`, `c99-portable` (CT) `541.04 / 531.38 мс`, `c99-aesni-pclmul` **`25.82 / 24.25 мс`**, 3-сторонняя бит-в-бит идентичность `True`.
+  - `tzk2-compact` (`3 849 Б`): `python-stdlib` `255 791.9 мс` (перекрёстно проверено в C99), `c99-portable` (CT) `3 767.86 / 3 738.05 мс`, `c99-aesni-pclmul` **`184.42 / 166.17 мс`**, 3-сторонняя бит-в-бит идентичность `True`.
+- **Честные ограничения:** средняя стойкость TRSD v0.2 не доказана, внешний криптоанализ вызовов `results/t26_challenges/` ещё не проводился; статический (9/9 PASS) и базовый временной аудит не заменяют формального `dudect`/маскирования; проект не предназначен для продакшена. Модели `src/trsd.py`, `src/fixture.py`, `results/example.json`, `src/trsd_v02.py` и `TZK1` (`src/trsd_zk_proto.py`) не изменялись.
 
 
 
