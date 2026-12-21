@@ -286,10 +286,20 @@
     `python3 -m experiments.example_v02` → 6/6 точек `valid=True`; CAS-набор (`msolve 0.10.1` +
     `Singular 4.4.1`, T16/T17/T21/T24) → **26 из 26 тестов OK**.
   - Модели v0.1 (`src/trsd.py`, `src/fixture.py`) и v0.2 (`src/trsd_v02.py`) не изменялись.
-- [ ] **Следующий шаг (Этап 6 · T26–T28):** T26 — публичные «слепые» challenge-экземпляры v0.2
-  ($n = 4..8$) для независимого внешнего криптоанализа; T27 — формальный QROM / round-by-round soundness
-  анализ транскрипта `TZK1` и прототипный перенос горячего ядра на C/Rust; T28 — сравнительный
-  препринт с MinRank / SDitH / MQOM.
+- [x] **T26 · 20 декабря 2026.** [Отчёт T26](T26.md): открытая лестница «слепых» challenge-экземпляров
+  TRSD v0.2 (`experiments/t26_challenge_ladder.py`, 3 проверки в `tests/test_t26_challenge_ladder.py`,
+  9 файлов + `manifest.json` в `results/t26_challenges/`, лог `results/t26_challenge_ladder.txt`,
+  CPython 3.12.16, stdlib).
+  - Матрица $A$ задана детерминированно (nothing-up-my-sleeve `SHAKE-256`), секретные свидетели
+    сгенерированы из `os.urandom` и отброшены в памяти (не сохранены в репозитории).
+  - Ко всем 7 $\mathbb{F}_{16}$-вызовам (`n = 3..9`, включая `corridor_n8` и `corridor_n9`) приложены
+    и проверены реальные NIZK-доказательства `TZK1` существования свидетеля (3 385–7 049 Б).
+  - Публичный верификатор `verify_challenge_solution` строго разделяет поиск любого свидетеля
+    (`witness_valid`) и восстановление исходного тензора (`matches_planted_tensor` через `SHA3-256`).
+- [ ] **Следующий шаг (Этап 6 · T27):** формальный аудит soundness / ZK прототипа `TZK1`, компактный
+  профиль `compact` ($\tau=10, w_{\text{grind}}=10$) и опциональный переносимый C99-ускоритель
+  (`c_accel/trsd_gf128.c`); далее **T28** — сравнение с NIST PQC Round 2 и препринт.
+
 
 
 

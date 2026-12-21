@@ -77,3 +77,5 @@ OK
 [T25 · stdlib-прототип Direct Degree-3 VOLEitH (`src/trsd_zk_proto.py`, `TZK1`)](docs/T25.md)
 
 [Итоги Этапа 5 (T23–T25)](docs/T25_stage5_summary.md)
+
+[T26 · открытая лестница слепых challenge-экземпляров TRSD v0.2 (`TZK1`)](docs/T26.md)
