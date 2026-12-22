@@ -1,0 +1,20 @@
+T50 H1 extra rows; Python 3.13.18; random.Random(2027)
+
+E1b. Decomposition of random q x n x n tensors of rank R over F_65521, 2 trials per row
+| q | ell | n | R | floor(f n) | dim col(M) | dim cap (want R) | dim sym. kernel (want R) | success | s/trial |
+|---|---|---|---|---|---|---|---|---|---|
+| 9 | 4 | 8 | 14 | 14 | 980 | 14 | 14 | 2/2 | 100.67 |
+| 9 | 4 | 8 | 15 | 14 | 1008 | 40 | - | 0/2 | 46.41 |
+
+E2b. Decomposition of random q x n x n tensors of rank R over F_17, 10 trials per row
+| q | ell | n | R | floor(f n) | dim col(M) | dim cap (want R) | dim sym. kernel (want R) | success | s/trial |
+|---|---|---|---|---|---|---|---|---|---|
+| 5 | 2 | 8 | 8 | 11 | 48 | 8 | 8/9 | 1/10 | 0.03 |
+| 5 | 2 | 8 | 11 | 11 | 66 | 11 | 11/12 | 0/10 | 0.06 |
+
+E2c. Decomposition of random q x n x n tensors of rank R over F_31, 10 trials per row
+| q | ell | n | R | floor(f n) | dim col(M) | dim cap (want R) | dim sym. kernel (want R) | success | s/trial |
+|---|---|---|---|---|---|---|---|---|---|
+| 5 | 2 | 8 | 8 | 11 | 48 | 8 | 8 | 6/10 | 0.05 |
+| 5 | 2 | 8 | 11 | 11 | 66 | 11 | 11 | 1/10 | 0.07 |
+
