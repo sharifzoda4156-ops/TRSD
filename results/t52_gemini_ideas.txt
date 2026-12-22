@@ -1,0 +1,58 @@
+T52 experiments; Python 3.13.18; random.Random(2026); quick=False
+
+E1. Theorem D checks over F_7, n = 4 (5 random triples h, y, r per row)
+| product | rank-1 x rank-1 has rank <= 1 | (hy)r = (hr)y | rank of y -> mu(h,y) (of 64) |
+|---|---|---|---|
+| field B(x)B(x)B | 5/5 | 5/5 | 64..64 |
+| twisted, axes (2,3,1) | 5/5 | 5/5 | 64..64 |
+| unbalanced (a1 b1 b2)(x)(a2 b3)(x)a3 | 5/5 | 5/5 | 16..16 |
+
+E2. Proposition D2 over F_2: guess W_x, W_y (dims d_x + d_y = n - 1), solve s = x + L y
+| n | product | w_x | w_y | d_x, d_y | predicted trials 1/Pr | measured trials (mean) | recovered (x, y) | s/key |
+|---|---|---|---|---|---|---|---|---|
+| 6 | field | 1 | 1 | 2, 3 | 189 | 139 | 3/3 | 0.8 |
+| 6 | twisted | 1 | 1 | 2, 3 | 189 | 32 | 3/3 | 0.2 |
+| 6 | random linear | 1 | 1 | 2, 3 | 189 | 235 | 3/3 | 1.3 |
+| 6 | field | 2 | 1 | 4, 1 | 1172 | 1142 | 3/3 | 4.5 |
+| 6 | twisted | 2 | 1 | 4, 1 | 1172 | 499 | 3/3 | 2.0 |
+| 6 | random linear | 2 | 1 | 4, 1 | 1172 | 497 | 3/3 | 2.0 |
+| 7 | field | 1 | 1 | 3, 3 | 329 | 578 | 3/3 | 7.7 |
+| 7 | twisted | 1 | 1 | 3, 3 | 329 | 285 | 3/3 | 3.8 |
+| 7 | random linear | 1 | 1 | 3, 3 | 329 | 293 | 3/3 | 3.9 |
+| 7 | field | 2 | 1 | 5, 1 | 2185 | 858 | 3/3 | 8.7 |
+| 7 | twisted | 2 | 1 | 5, 1 | 2185 | 316 | 3/3 | 3.2 |
+| 7 | random linear | 2 | 1 | 5, 1 | 2185 | 7036 | 3/3 | 72.0 |
+
+E3a. Corner regime: noise x*r2 - r1*y (+ e) over F_251, rk x = rk r1 = n-1, rk y = rk r2 = 1;
+     Koszul lower bound (3 repetitions); 2n-2 = upper bound for e = 0, 2n-1 = maximum of the bound
+| n | product | e | Koszul bound (min/max) | 2n-2 | 2n-1 |
+|---|---|---|---|---|---|
+| 5 | field | rank 0 | 8 / 8 | 8 | 9 |
+| 5 | field | rank 1 | 9 / 9 | 8 | 9 |
+| 5 | twisted | rank 0 | 8 / 8 | 8 | 9 |
+| 5 | twisted | rank 1 | 9 / 9 | 8 | 9 |
+| 7 | field | rank 0 | 12 / 12 | 12 | 13 |
+| 7 | field | rank 1 | 13 / 13 | 12 | 13 |
+| 7 | twisted | rank 0 | 12 / 12 | 12 | 13 |
+| 7 | twisted | rank 1 | 13 / 13 | 12 | 13 |
+
+E3b. Corner regime key recovery over F_2, field product: guess the hyperplane W of x
+     (mode 1) and the mode-1 vector of y; square linear system of n^3 unknowns
+| n | keys | guesses (all) | keys recovered | wrong-guess false positives | s/key |
+|---|---|---|---|---|---|
+| 5 | 4 | 961 | 4/4 | 0 | 1.4 |
+
+E4. Layered cubic encryption over F_7, k = 12, layers 3+3+3+3 (each + 2 equations, m = 20)
+| key | owner: decrypted | owner s/ct | attack: sampled vectors | flag dims (L_i, K_i) | attack s | attacker decrypted |
+|---|---|---|---|---|---|---|
+| 1 | 8/10 | 0.020 | 4051 | (5,9), (10,6), (15,3), (20,0) | 22.8 | 8/10 |
+| 2 | 10/10 | 0.021 | 3177 | (5,9), (10,6), (15,3), (20,0) | 17.6 | 10/10 |
+| 3 | 10/10 | 0.020 | 5097 | (5,9), (10,6), (15,3), (20,0) | 29.0 | 10/10 |
+
+E5. Commutative torus action (K*)^3 on cubes, K = F_{p^n}; linear decomposition attack
+| variant | n | p | exchanges | Alice = Bob | attacker key correct | X = g_A | s/attack |
+|---|---|---|---|---|---|---|---|
+| plain | 4 | 31 | 10 | 10/10 | 10/10 | 10/10 | 0.07 |
+| conjugated by secret P, 6 public generators | 3 | 31 | 10 | 10/10 | 10/10 | - | 3.78 |
+
+Total time: 492 s
