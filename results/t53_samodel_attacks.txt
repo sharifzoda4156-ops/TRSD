@@ -1,0 +1,22 @@
+SAMODEL-128 reduced-round analysis, random.Random(2026)
+
+1. Avalanche: mean output bits flipped by one input bit (ideal 64)
+   rounds= 1  8.4
+   rounds= 2  39.6
+   rounds= 3  63.0
+   rounds= 4  64.2
+   rounds= 6  63.7
+   rounds=24  64.9
+
+2. Integral distinguishers (count of always-zero output bits; random ~ 128/2^keys)
+   rounds=3 cube=10 random bits keys=8: 128/128 bits always zero (0 s)
+   rounds=3 cube=nibbles 0-2 (12 bits) keys=8: 128/128 bits always zero (1 s)
+   rounds=4 cube=nibbles 0-3 (16 bits) keys=8: 20/128 bits always zero (19 s)
+
+3. Full key recovery on 4 rounds
+   trial 0: key recovered=True, chosen plaintexts=33024, 9.7 s
+   trial 1: key recovered=True, chosen plaintexts=24960, 7.1 s
+   trial 2: key recovered=True, chosen plaintexts=41216, 21.5 s
+   trial 3: key recovered=True, chosen plaintexts=24832, 7.0 s
+   trial 4: key recovered=True, chosen plaintexts=24832, 8.0 s
+   5/5 keys recovered
